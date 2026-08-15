@@ -1,0 +1,14 @@
+{
+  "name": "expo-nvc-capture",
+  "version": "1.0.0",
+  "description": "ARKit/ARCore video + pose capture for neuralVideoCartography",
+  "main": "src/index.ts",
+  "scripts": {},
+  "keywords": ["expo", "arkit", "arcore", "capture"],
+  "license": "MIT",
+  "peerDependencies": {
+    "expo": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

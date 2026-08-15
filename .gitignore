@@ -33,6 +33,9 @@ yarn-error.*
 # local env files
 .env*.local
 
+# local captures and build artifacts
+tmp/
+
 # typescript
 *.tsbuildinfo
 

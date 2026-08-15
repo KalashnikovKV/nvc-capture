@@ -63,3 +63,18 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+
+/** Wizard / capture flow accent palette (dark overlay context). */
+export const WizardColors = {
+  accent: '#00BFA5',
+  accentMuted: 'rgba(0, 191, 165, 0.25)',
+  success: '#4CAF50',
+  warning: '#FF9800',
+  error: '#EF5350',
+  overlay: 'rgba(0, 0, 0, 0.72)',
+  overlayLight: 'rgba(0, 0, 0, 0.45)',
+  textOnDark: '#FFFFFF',
+  textMutedOnDark: 'rgba(255, 255, 255, 0.72)',
+  recordIdle: '#EF5350',
+  recordActive: '#111111',
+} as const;

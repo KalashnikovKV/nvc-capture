@@ -14,6 +14,7 @@ data class CaptureZoneMetrics(
 )
 
 object CaptureZoneAnalyzer {
+  // Keep in sync with src/lib/capture-zone-constants.ts
   const val MAP_ZONE_MAX_M = 0.8f
 
   fun analyze(samples: List<ARCaptureManager.PoseSample>): CaptureZoneMetrics {

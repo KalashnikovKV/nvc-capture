@@ -13,8 +13,7 @@
       "bundleIdentifier": "dev.neuralvideocartography.capture",
       "deploymentTarget": "16.4",
       "infoPlist": {
-        "NSCameraUsageDescription": "NVC Capture records room scans with AR camera poses.",
-        "NSMicrophoneUsageDescription": "NVC Capture records audio with room scan videos."
+        "NSCameraUsageDescription": "NVC Capture records room scans with AR camera poses."
       }
     },
     "android": {
@@ -26,8 +25,7 @@
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
       "permissions": [
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO"
+        "android.permission.CAMERA"
       ],
       "predictiveBackGestureEnabled": false
     },

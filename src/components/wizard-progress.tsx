@@ -1,6 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
-import { Spacing, WizardColors } from '@/constants/theme';
+import { WizardColors } from '@/constants/theme';
 import {
   getWizardStepIndex,
   WIZARD_STEPS,

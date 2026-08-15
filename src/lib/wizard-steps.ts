@@ -1,10 +1,11 @@
-import type { CaptureStatusEvent } from 'expo-nvc-capture';
+import type { CaptureStatusEvent, TrackingReasonCode } from 'expo-nvc-capture';
 
+import { t } from '@/i18n';
+import { resolveTrackingReasonCode } from '@/lib/tracking-reasons';
 import {
   getPathLimitStatus,
   getSpanLimitStatus,
   getYawLimitStatus,
-  MAP_ZONE_LABEL,
   MIN_ORBIT_PATH_M,
   MIN_YAW_COVERAGE_DEG,
   RECOMMENDED_DURATION_MAX_SEC,
@@ -19,10 +20,10 @@ export interface WizardStepDefinition {
 }
 
 export const WIZARD_STEPS: WizardStepDefinition[] = [
-  { id: 'find-zone', label: 'Зона' },
-  { id: 'ready-to-record', label: 'Запись' },
-  { id: 'recording', label: 'Обход' },
-  { id: 'review', label: 'Проверка' },
+  { id: 'find-zone', label: t('wizard.steps.findZone') },
+  { id: 'ready-to-record', label: t('wizard.steps.readyToRecord') },
+  { id: 'recording', label: t('wizard.steps.recording') },
+  { id: 'review', label: t('wizard.steps.review') },
 ];
 
 export interface ChecklistItem {
@@ -52,31 +53,37 @@ export function getWizardStepIndex(stepId: WizardStepId): number {
   return WIZARD_STEPS.findIndex((step) => step.id === stepId);
 }
 
+function trackingCode(status: CaptureStatusEvent): TrackingReasonCode {
+  return resolveTrackingReasonCode(status.trackingReasonCode, status.trackingReason);
+}
+
 export function getStepHint(stepId: WizardStepId, status: CaptureStatusEvent): string {
   switch (stepId) {
     case 'find-zone':
       if (status.trackingState === 'notAvailable') {
-        return 'Подождите — AR-камера запускается…';
+        return t('wizard.hints.arStarting');
       }
       if (status.trackingState === 'limited') {
-        if (status.trackingReason?.toLowerCase().includes('initializ')) {
-          return 'AR инициализируется — медленно поводите камерой над полом';
+        switch (trackingCode(status)) {
+          case 'initializing':
+          case 'starting':
+          case 'waiting_preview':
+            return t('wizard.hints.arInitializing');
+          case 'insufficient_features':
+            return t('wizard.hints.needTexture');
+          case 'excessive_motion':
+            return t('wizard.hints.tooFast');
+          default:
+            return t('wizard.hints.findSurface');
         }
-        if (status.trackingReason?.toLowerCase().includes('textured')) {
-          return 'Наведите на участок с текстурой (не на гладкую стену)';
-        }
-        if (status.trackingReason?.toLowerCase().includes('motion')) {
-          return 'Двигаете слишком быстро — замедлитесь';
-        }
-        return 'Медленно поводите камерой, пока AR не найдёт поверхность';
       }
-      return `Наведите камеру на участок ~${MAP_ZONE_LABEL}`;
+      return t('wizard.hints.aimAtZone');
     case 'ready-to-record':
       return '';
     case 'recording':
-      return 'Медленно обойдите зону по кругу, покажите все углы';
+      return t('wizard.hints.orbitZone');
     case 'review':
-      return 'Проверяем качество съёмки…';
+      return t('wizard.hints.reviewing');
   }
 }
 
@@ -91,21 +98,24 @@ export function getRecordingChecklist(status: CaptureStatusEvent): ChecklistItem
     return [
       {
         id: 'duration',
-        label: `Запись ${RECOMMENDED_DURATION_MIN_SEC}–${RECOMMENDED_DURATION_MAX_SEC} сек`,
+        label: t('wizard.checklist.duration', {
+          min: RECOMMENDED_DURATION_MIN_SEC,
+          max: RECOMMENDED_DURATION_MAX_SEC,
+        }),
         done: durationOk,
-        hint: `${status.durationSec.toFixed(0)} сек`,
+        hint: `${status.durationSec.toFixed(0)} ${t('common.sec')}`,
       },
       {
         id: 'orbit',
-        label: 'Обойдите зону по кругу',
+        label: t('wizard.checklist.orbit'),
         done: false,
-        hint: 'Идите медленно вокруг участка',
+        hint: t('wizard.checklist.orbitHint'),
       },
       {
         id: 'angles',
-        label: 'Покажите разные ракурсы',
+        label: t('wizard.checklist.angles'),
         done: false,
-        hint: `Нужно ≥ ${MIN_YAW_COVERAGE_DEG}°`,
+        hint: t('wizard.checklist.anglesNeed', { deg: MIN_YAW_COVERAGE_DEG }),
       },
     ];
   }
@@ -117,64 +127,77 @@ export function getRecordingChecklist(status: CaptureStatusEvent): ChecklistItem
   return [
     {
       id: 'duration',
-      label: `Запись ${RECOMMENDED_DURATION_MIN_SEC}–${RECOMMENDED_DURATION_MAX_SEC} сек`,
+      label: t('wizard.checklist.duration', {
+        min: RECOMMENDED_DURATION_MIN_SEC,
+        max: RECOMMENDED_DURATION_MAX_SEC,
+      }),
       done: durationOk,
-      hint: `${status.durationSec.toFixed(0)} сек`,
+      hint: `${status.durationSec.toFixed(0)} ${t('common.sec')}`,
     },
     {
       id: 'orbit',
-      label: 'Обойдите зону по кругу',
+      label: t('wizard.checklist.orbit'),
       done: pathOk,
       hint: pathOk
-        ? `${zone.pathLengthM.toFixed(1)} м — отлично`
-        : `${zone.pathLengthM.toFixed(1)} / ${MIN_ORBIT_PATH_M.toFixed(1)} м — идите вокруг`,
+        ? t('wizard.checklist.orbitGreat', { m: zone.pathLengthM.toFixed(1) })
+        : t('wizard.checklist.orbitProgress', {
+            current: zone.pathLengthM.toFixed(1),
+            target: MIN_ORBIT_PATH_M.toFixed(1),
+          }),
     },
     {
       id: 'angles',
-      label: 'Покажите разные ракурсы',
+      label: t('wizard.checklist.angles'),
       done: yawOk,
       hint: yawOk
-        ? `${Math.round(zone.yawCoverageDeg)}° — отлично`
-        : `${Math.round(zone.yawCoverageDeg)} / ${MIN_YAW_COVERAGE_DEG}°`,
+        ? t('wizard.checklist.anglesGreat', { deg: Math.round(zone.yawCoverageDeg) })
+        : t('wizard.checklist.anglesProgress', {
+            current: Math.round(zone.yawCoverageDeg),
+            target: MIN_YAW_COVERAGE_DEG,
+          }),
     },
     {
       id: 'zone-size',
-      label: `Оставайтесь в зоне ${MAP_ZONE_LABEL}`,
+      label: t('wizard.checklist.zoneSize'),
       done: spanOk && durationStarted,
       hint: spanOk
-        ? `${zone.maxHorizontalSpanM.toFixed(1)} м`
-        : `${zone.maxHorizontalSpanM.toFixed(1)} м — слишком широко, сузьте зону`,
+        ? t('wizard.checklist.zoneSpan', { m: zone.maxHorizontalSpanM.toFixed(1) })
+        : t('wizard.checklist.zoneTooWide', { m: zone.maxHorizontalSpanM.toFixed(1) }),
     },
   ];
 }
 
 export function getTrackingStatusLabel(
   state: CaptureStatusEvent['trackingState'],
-  reason?: string,
+  reasonCode?: TrackingReasonCode,
+  legacyReason?: string,
 ): {
   label: string;
   tone: 'ok' | 'warn' | 'error';
 } {
   switch (state) {
     case 'normal':
-      return { label: 'AR готов', tone: 'ok' };
+      return { label: t('wizard.tracking.ready'), tone: 'ok' };
     case 'limited': {
-      const normalized = reason?.toLowerCase() ?? '';
-      if (normalized.includes('initializ') || normalized.includes('starting')) {
-        return { label: 'AR запускается', tone: 'warn' };
+      switch (resolveTrackingReasonCode(reasonCode, legacyReason)) {
+        case 'initializing':
+        case 'starting':
+        case 'waiting_preview':
+          return { label: t('wizard.tracking.starting'), tone: 'warn' };
+        case 'excessive_motion':
+          return { label: t('wizard.tracking.slowDown'), tone: 'warn' };
+        case 'insufficient_features':
+          return { label: t('wizard.tracking.needTexture'), tone: 'warn' };
+        case 'relocalizing':
+          return { label: t('wizard.tracking.recovering'), tone: 'warn' };
+        default:
+          return { label: t('wizard.tracking.limited'), tone: 'warn' };
       }
-      if (normalized.includes('motion')) {
-        return { label: 'Замедлитесь', tone: 'warn' };
-      }
-      if (normalized.includes('textured') || normalized.includes('features')) {
-        return { label: 'Нужна текстура', tone: 'warn' };
-      }
-      if (normalized.includes('relocaliz')) {
-        return { label: 'AR восстанавливается', tone: 'warn' };
-      }
-      return { label: 'AR ограничен', tone: 'warn' };
     }
     default:
-      return { label: 'AR недоступен', tone: 'error' };
+      if (resolveTrackingReasonCode(reasonCode, legacyReason) === 'permission_denied') {
+        return { label: t('wizard.tracking.permissionDenied'), tone: 'error' };
+      }
+      return { label: t('wizard.tracking.unavailable'), tone: 'error' };
   }
 }

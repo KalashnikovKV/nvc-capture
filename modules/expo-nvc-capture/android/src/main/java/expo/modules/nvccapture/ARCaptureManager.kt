@@ -1,6 +1,9 @@
 package expo.modules.nvccapture
 
 import android.content.Context
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import android.media.MediaCodec
 import android.media.MediaCodecInfo
 import android.media.MediaFormat
@@ -14,6 +17,7 @@ import com.google.ar.core.Camera
 import com.google.ar.core.Config
 import com.google.ar.core.Frame
 import com.google.ar.core.Session
+import com.google.ar.core.TrackingFailureReason
 import com.google.ar.core.TrackingState
 import com.google.ar.core.exceptions.CameraNotAvailableException
 import com.google.ar.core.exceptions.NotYetAvailableException
@@ -39,6 +43,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
   private var lastPoseTimestamp = -1.0
   private var trackingState = "notAvailable"
   private var trackingReason = ""
+  private var trackingReasonCode = "unavailable"
   private var captureDirectory: File? = null
   private var captureId = ""
   private var videoWidth = 0
@@ -78,6 +83,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       session = newSession
       trackingState = "limited"
       trackingReason = "Initializing tracking"
+      trackingReasonCode = "initializing"
       emitStatus(0.0)
     }
   }
@@ -91,8 +97,13 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       session = null
       trackingState = "notAvailable"
       trackingReason = "Session stopped"
+      trackingReasonCode = "session_stopped"
       emitStatus(0.0)
     }
+  }
+
+  fun resumeSessionIfNeeded() {
+    resumeSession()
   }
 
   fun resumeSession() {
@@ -184,6 +195,17 @@ class ARCaptureManager private constructor(private val appContext: Context) {
 
   fun getSession(): Session? = session
 
+  fun getCameraPermissionStatus(): String {
+    return if (
+      ContextCompat.checkSelfPermission(appContext, Manifest.permission.CAMERA) ==
+      PackageManager.PERMISSION_GRANTED
+    ) {
+      "granted"
+    } else {
+      "denied"
+    }
+  }
+
   fun onDrawFrame() {
     val currentSession = session ?: return
     onDrawFrame(currentSession)
@@ -239,6 +261,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       "poseCount" to poseSamples.size,
       "trackingState" to trackingState,
       "trackingReason" to trackingReason,
+      "trackingReasonCode" to trackingReasonCode,
       "depthSupported" to false,
       "depthFrameCount" to 0,
       "floorDetected" to false,
@@ -261,15 +284,41 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       TrackingState.TRACKING -> {
         trackingState = "normal"
         trackingReason = ""
+        trackingReasonCode = ""
       }
       TrackingState.PAUSED -> {
         trackingState = "limited"
-        trackingReason = "Tracking paused"
+        trackingReasonCode = trackingFailureCode(camera.trackingFailureReason)
+        trackingReason = trackingFailureLabel(trackingReasonCode)
       }
       TrackingState.STOPPED -> {
         trackingState = "notAvailable"
+        trackingReasonCode = "tracking_stopped"
         trackingReason = "Tracking stopped"
       }
+    }
+  }
+
+  private fun trackingFailureCode(reason: TrackingFailureReason): String {
+    return when (reason) {
+      TrackingFailureReason.NONE -> "tracking_paused"
+      TrackingFailureReason.BAD_STATE -> "bad_state"
+      TrackingFailureReason.INSUFFICIENT_LIGHT -> "insufficient_light"
+      TrackingFailureReason.EXCESSIVE_MOTION -> "excessive_motion"
+      TrackingFailureReason.INSUFFICIENT_FEATURES -> "insufficient_features"
+      TrackingFailureReason.CAMERA_UNAVAILABLE -> "unavailable"
+      else -> "tracking_paused"
+    }
+  }
+
+  private fun trackingFailureLabel(code: String): String {
+    return when (code) {
+      "excessive_motion" -> "Move slower"
+      "insufficient_features" -> "Point camera at textured surfaces"
+      "insufficient_light" -> "More light needed"
+      "bad_state" -> "Tracking paused"
+      "unavailable" -> "Camera unavailable"
+      else -> "Tracking paused"
     }
   }
 
@@ -474,6 +523,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       "poseCount" to poseSamples.size,
       "trackingState" to trackingState,
       "trackingReason" to trackingReason,
+      "trackingReasonCode" to trackingReasonCode,
       "depthSupported" to false,
       "depthFrameCount" to 0,
       "floorDetected" to false,

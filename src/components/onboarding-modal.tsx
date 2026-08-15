@@ -13,6 +13,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing, WizardColors } from '@/constants/theme';
+import { t } from '@/i18n';
 import { markOnboardingComplete } from '@/lib/onboarding';
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window');
@@ -26,18 +27,18 @@ interface OnboardingSlide {
 const SLIDES: OnboardingSlide[] = [
   {
     emoji: '📐',
-    title: 'Найдите участок 1×1 м',
-    body: 'Наведите камеру на небольшой участок пола. В AR появится зелёный квадрат — это ваша зона съёмки.',
+    title: t('onboarding.slide1Title'),
+    body: t('onboarding.slide1Body'),
   },
   {
     emoji: '🔄',
-    title: 'Обойдите по кругу',
-    body: 'Нажмите «Запись» и медленно обойдите зону за 10–30 секунд. Покажите все стороны и углы.',
+    title: t('onboarding.slide2Title'),
+    body: t('onboarding.slide2Body'),
   },
   {
     emoji: '🗺️',
-    title: 'Получите карту',
-    body: 'Приложение проверит качество съёмки. Готовый bundle можно отправить на Mac для построения 3D-карты.',
+    title: t('onboarding.slide3Title'),
+    body: t('onboarding.slide3Body'),
   },
 ];
 
@@ -80,9 +81,10 @@ export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
         <View style={styles.header}>
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('onboarding.skipAccessibility')}
             onPress={() => void finish()}
             style={styles.skipButton}>
-            <Text style={styles.skipText}>Пропустить</Text>
+            <Text style={styles.skipText}>{t('onboarding.skip')}</Text>
           </Pressable>
         </View>
 
@@ -117,9 +119,12 @@ export function OnboardingModal({ visible, onComplete }: OnboardingModalProps) {
 
           <Pressable
             accessibilityRole="button"
+            accessibilityLabel={t('onboarding.nextAccessibility')}
             onPress={goNext}
             style={({ pressed }) => [styles.primaryButton, pressed && styles.primaryButtonPressed]}>
-            <Text style={styles.primaryButtonText}>{isLast ? 'Начать' : 'Далее'}</Text>
+            <Text style={styles.primaryButtonText}>
+              {isLast ? t('onboarding.start') : t('onboarding.next')}
+            </Text>
           </Pressable>
         </View>
       </SafeAreaView>

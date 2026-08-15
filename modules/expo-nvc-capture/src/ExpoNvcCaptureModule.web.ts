@@ -6,6 +6,8 @@ const unsupported = (): never => {
 
 const ExpoNvcCaptureModule = {
   isSupported: () => false,
+  getCameraPermissionStatus: () => 'unavailable',
+  requestCameraPermission: async () => 'unavailable',
   startSession: async () => unsupported(),
   stopSession: async () => undefined,
   resumeSessionIfNeeded: () => undefined,
@@ -17,6 +19,7 @@ const ExpoNvcCaptureModule = {
     poseCount: 0,
     trackingState: 'notAvailable',
     trackingReason: 'Web platform is not supported',
+    trackingReasonCode: 'unavailable',
   }),
   addListener: (
     _eventName: 'onStatusUpdate',

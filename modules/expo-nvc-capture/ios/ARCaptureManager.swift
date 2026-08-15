@@ -37,6 +37,7 @@ private struct CaptureZoneMetrics {
 }
 
 private enum CaptureZoneAnalyzer {
+  // Keep in sync with src/lib/capture-zone-constants.ts
   static let mapZoneMaxM: Float = 0.8
 
   static func analyze(from samples: [PoseSample]) -> CaptureZoneMetrics {
@@ -125,6 +126,7 @@ final class ARCaptureManager: NSObject {
   private(set) var isRecording = false
   private(set) var trackingState: String = "notAvailable"
   private(set) var trackingReason: String = ""
+  private(set) var trackingReasonCode: String = "unavailable"
 
   private var recordingStartTimestamp: TimeInterval = 0
   private var poseSamples: [PoseSample] = []
@@ -177,6 +179,7 @@ final class ARCaptureManager: NSObject {
     shouldRunSession = true
     trackingState = "limited"
     trackingReason = "Starting camera"
+    trackingReasonCode = "starting"
     emitStatus(durationSec: 0)
     try startSessionOnMainThread(forceRestart: true)
   }
@@ -210,6 +213,7 @@ final class ARCaptureManager: NSObject {
     sessionStarted = false
     trackingState = "notAvailable"
     trackingReason = "Camera preview hidden"
+    trackingReasonCode = "preview_hidden"
     emitStatus(durationSec: 0)
   }
 
@@ -256,6 +260,7 @@ final class ARCaptureManager: NSObject {
 
     guard let view = renderingView else {
       trackingReason = "Waiting for camera preview"
+      trackingReasonCode = "waiting_preview"
       emitStatus(durationSec: 0)
       return
     }
@@ -268,6 +273,7 @@ final class ARCaptureManager: NSObject {
       if !granted {
         self.trackingState = "notAvailable"
         self.trackingReason = "Camera permission denied"
+        self.trackingReasonCode = "permission_denied"
         self.emitStatus(durationSec: 0)
         return
       }
@@ -288,6 +294,7 @@ final class ARCaptureManager: NSObject {
       self.shouldRunSession = true
       self.trackingState = "limited"
       self.trackingReason = "Initializing tracking"
+      self.trackingReasonCode = "initializing"
       self.emitStatus(durationSec: self.isRecording ? max(0, self.lastPoseTimestamp) : 0)
     }
   }
@@ -307,6 +314,21 @@ final class ARCaptureManager: NSObject {
     }
   }
 
+  func cameraPermissionStatus() -> String {
+    switch AVCaptureDevice.authorizationStatus(for: .video) {
+    case .authorized:
+      return "granted"
+    default:
+      return "denied"
+    }
+  }
+
+  func requestCameraPermission(completion: @escaping (String) -> Void) {
+    ensureCameraAccess { granted in
+      completion(granted ? "granted" : "denied")
+    }
+  }
+
   func stopSession() {
     if isRecording {
       _ = try? stopRecording()
@@ -319,6 +341,7 @@ final class ARCaptureManager: NSObject {
     floorTracker.reset()
     trackingState = "notAvailable"
     trackingReason = "Session stopped"
+    trackingReasonCode = "session_stopped"
     emitStatus(durationSec: 0)
   }
 
@@ -574,20 +597,26 @@ final class ARCaptureManager: NSObject {
     case .normal:
       trackingState = "normal"
       trackingReason = ""
+      trackingReasonCode = ""
       lostTrackingSince = nil
     case .limited(let reason):
       trackingState = "limited"
       switch reason {
       case .initializing:
         trackingReason = "Initializing tracking"
+        trackingReasonCode = "initializing"
       case .excessiveMotion:
         trackingReason = "Move slower"
+        trackingReasonCode = "excessive_motion"
       case .insufficientFeatures:
         trackingReason = "Point camera at textured surfaces"
+        trackingReasonCode = "insufficient_features"
       case .relocalizing:
         trackingReason = "Relocalizing"
+        trackingReasonCode = "relocalizing"
       @unknown default:
         trackingReason = "Limited tracking"
+        trackingReasonCode = "limited_unknown"
       }
       if lostTrackingSince == nil {
         lostTrackingSince = CACurrentMediaTime()
@@ -595,6 +624,7 @@ final class ARCaptureManager: NSObject {
     case .notAvailable:
       trackingState = "notAvailable"
       trackingReason = "Tracking unavailable"
+      trackingReasonCode = "unavailable"
       if lostTrackingSince == nil {
         lostTrackingSince = CACurrentMediaTime()
       }
@@ -678,6 +708,7 @@ final class ARCaptureManager: NSObject {
       "poseCount": poseSamples.count,
       "trackingState": trackingState,
       "trackingReason": trackingReason,
+      "trackingReasonCode": trackingReasonCode,
       "depthSupported": DepthRecorder.isSupported,
       "depthFrameCount": depthRecorder.frameCount,
       "floorDetected": floorTracker.isDetected,

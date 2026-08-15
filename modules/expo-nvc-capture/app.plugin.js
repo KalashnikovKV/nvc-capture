@@ -6,22 +6,17 @@ const {
 
 const CAMERA_USAGE =
   'NVC Capture needs the camera for AR room scanning and synchronized pose logging.';
-const MIC_USAGE = 'NVC Capture records audio with room scan videos.';
 
 function withNvcCapture(config) {
   config = withInfoPlist(config, (config) => {
     config.modResults.NSCameraUsageDescription = CAMERA_USAGE;
-    config.modResults.NSMicrophoneUsageDescription = MIC_USAGE;
     config.modResults.UIRequiredDeviceCapabilities = ['arkit'];
     return config;
   });
 
   config = withAndroidManifest(config, (config) => {
     const manifest = config.modResults;
-    AndroidConfig.Permissions.ensurePermissions(manifest, [
-      'android.permission.CAMERA',
-      'android.permission.RECORD_AUDIO',
-    ]);
+    AndroidConfig.Permissions.ensurePermissions(manifest, ['android.permission.CAMERA']);
 
     const application = AndroidConfig.Manifest.getMainApplicationOrThrow(manifest);
     AndroidConfig.Manifest.addMetaDataItemToMainApplication(

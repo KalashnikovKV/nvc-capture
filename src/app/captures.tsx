@@ -1,154 +1,41 @@
-import { useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, RefreshControl, StyleSheet, Text, View } from 'react-native';
+import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
+import { CaptureCard } from '@/components/capture-card';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Spacing, WizardColors } from '@/constants/theme';
-import {
-  deleteCapture,
-  formatDuration,
-  listCaptures,
-  shareCaptureBundle,
-  type SavedCapture,
-} from '@/lib/captures';
-
-function formatCaptureTitle(capture: SavedCapture): string {
-  const match = capture.captureId.match(/^capture_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})(\d{2})$/);
-  if (!match) {
-    return capture.captureId;
-  }
-  const [, year, month, day, hour, minute] = match;
-  return `Карта · ${day}.${month}.${year}, ${hour}:${minute}`;
-}
+import { BottomTabInset, Spacing } from '@/constants/theme';
+import { useCapturesScreen } from '@/hooks/use-captures-screen';
+import { t } from '@/i18n';
 
 export default function CapturesScreen() {
-  const [captures, setCaptures] = useState<SavedCapture[]>([]);
-  const [isRefreshing, setIsRefreshing] = useState(false);
-
-  const loadCaptures = useCallback(async () => {
-    setIsRefreshing(true);
-    try {
-      setCaptures(await listCaptures());
-    } finally {
-      setIsRefreshing(false);
-    }
-  }, []);
-
-  useFocusEffect(
-    useCallback(() => {
-      void loadCaptures();
-    }, [loadCaptures]),
-  );
+  const { captures, isRefreshing, loadCaptures, handleShare, handleDelete } = useCapturesScreen();
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
-        <ThemedText type="title" style={styles.pageTitle}>
-          Мои карты
-        </ThemedText>
-        <ThemedText style={styles.subtitle}>
-          Здесь хранятся ваши съёмки. Отправьте bundle на Mac для построения 3D-карты.
-        </ThemedText>
-
+      <SafeAreaView edges={['top', 'left', 'right']} style={styles.safeArea}>
         <FlatList
           data={captures}
           keyExtractor={(item) => item.captureId}
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={loadCaptures} />}
-          contentContainerStyle={styles.listContent}
+          contentContainerStyle={[
+            styles.listContent,
+            captures.length === 0 && styles.listContentEmpty,
+          ]}
+          showsVerticalScrollIndicator={false}
           ListEmptyComponent={
-            <ThemedView style={styles.emptyState}>
-              <Text style={styles.emptyEmoji}>🗺️</Text>
-              <ThemedText type="smallBold">Пока нет карт</ThemedText>
-              <ThemedText style={styles.subtitle}>
-                Перейдите на вкладку «Сканировать», снимите участок и вернитесь сюда.
+            <View style={styles.emptyState}>
+              <View style={styles.emptyIconCircle}>
+                <Text style={styles.emptyEmoji}>🗺️</Text>
+              </View>
+              <ThemedText style={styles.emptyTitle}>{t('captures.emptyTitle')}</ThemedText>
+              <ThemedText themeColor="textSecondary" style={styles.emptyHint}>
+                {t('captures.emptyHint')}
               </ThemedText>
-            </ThemedView>
+            </View>
           }
           renderItem={({ item }) => (
-            <ThemedView style={styles.card}>
-              <View style={styles.cardHeader}>
-                <View style={styles.cardTitleBlock}>
-                  <ThemedText type="smallBold">{formatCaptureTitle(item)}</ThemedText>
-                  <ThemedText style={styles.cardMeta}>
-                    {formatDuration(item.durationSec)} · {item.poseCount} кадров
-                  </ThemedText>
-                </View>
-                <View
-                  style={[
-                    styles.statusBadge,
-                    item.preflightOk ? styles.statusOk : styles.statusWarn,
-                  ]}>
-                  <Text
-                    style={[
-                      styles.statusBadgeText,
-                      item.preflightOk ? styles.statusOkText : styles.statusWarnText,
-                    ]}>
-                    {item.preflightOk ? 'Готова' : 'Переснять'}
-                  </Text>
-                </View>
-              </View>
-
-              <ThemedText style={styles.subtitle}>
-                {item.depthFrameCount
-                  ? `LiDAR · ${item.depthFrameCount} кадров глубины`
-                  : 'Без LiDAR'}{' '}
-                · {item.floorDetected ? 'пол найден' : 'пол не найден'}
-              </ThemedText>
-
-              <View style={styles.cardActions}>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    void shareCaptureBundle(item).catch((shareError) => {
-                      Alert.alert(
-                        'Не удалось поделиться',
-                        shareError instanceof Error
-                          ? shareError.message
-                          : 'Попробуйте ещё раз.',
-                      );
-                    });
-                  }}
-                  style={({ pressed }) => [styles.shareButton, pressed && styles.buttonPressed]}>
-                  <ThemedText type="smallBold" style={styles.shareButtonText}>
-                    Поделиться
-                  </ThemedText>
-                </Pressable>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() => {
-                    Alert.alert(
-                      'Удалить карту',
-                      `Удалить «${formatCaptureTitle(item)}»? Это нельзя отменить.`,
-                      [
-                        { text: 'Отмена', style: 'cancel' },
-                        {
-                          text: 'Удалить',
-                          style: 'destructive',
-                          onPress: () => {
-                            void deleteCapture(item.captureId)
-                              .then(() => loadCaptures())
-                              .catch((deleteError) => {
-                                Alert.alert(
-                                  'Ошибка',
-                                  deleteError instanceof Error
-                                    ? deleteError.message
-                                    : 'Не удалось удалить.',
-                                );
-                              });
-                          },
-                        },
-                      ],
-                    );
-                  }}
-                  style={({ pressed }) => [styles.deleteButton, pressed && styles.buttonPressed]}>
-                  <ThemedText type="smallBold" style={styles.deleteButtonText}>
-                    Удалить
-                  </ThemedText>
-                </Pressable>
-              </View>
-            </ThemedView>
+            <CaptureCard capture={item} onShare={handleShare} onDelete={handleDelete} />
           )}
         />
       </SafeAreaView>
@@ -162,96 +49,45 @@ const styles = StyleSheet.create({
   },
   safeArea: {
     flex: 1,
-    padding: Spacing.four,
-    gap: Spacing.two,
-  },
-  pageTitle: {
-    fontSize: 34,
-    lineHeight: 40,
-  },
-  subtitle: {
-    opacity: 0.75,
   },
   listContent: {
+    paddingHorizontal: Spacing.four,
+    paddingTop: Spacing.three,
+    paddingBottom: BottomTabInset + Spacing.five,
     gap: Spacing.three,
-    paddingVertical: Spacing.three,
+  },
+  listContentEmpty: {
+    flexGrow: 1,
+    justifyContent: 'center',
+    paddingTop: Spacing.two,
   },
   emptyState: {
-    padding: Spacing.five,
-    gap: Spacing.two,
-    borderRadius: Spacing.three,
     alignItems: 'center',
+    paddingHorizontal: Spacing.three,
+    gap: Spacing.three,
+  },
+  emptyIconCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: 'rgba(0, 191, 165, 0.12)',
+    marginBottom: Spacing.one,
   },
   emptyEmoji: {
-    fontSize: 48,
+    fontSize: 40,
   },
-  card: {
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    gap: Spacing.two,
-  },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: Spacing.two,
-  },
-  cardTitleBlock: {
-    flex: 1,
-    gap: 2,
-  },
-  cardMeta: {
-    opacity: 0.65,
-    fontSize: 13,
-  },
-  statusBadge: {
-    paddingHorizontal: 10,
-    paddingVertical: 4,
-    borderRadius: 12,
-  },
-  statusOk: {
-    backgroundColor: 'rgba(76, 175, 80, 0.15)',
-  },
-  statusWarn: {
-    backgroundColor: 'rgba(255, 152, 0, 0.15)',
-  },
-  statusBadgeText: {
-    fontSize: 12,
+  emptyTitle: {
+    fontSize: 22,
+    lineHeight: 28,
     fontWeight: '700',
+    textAlign: 'center',
   },
-  statusOkText: {
-    color: WizardColors.success,
-  },
-  statusWarnText: {
-    color: WizardColors.warning,
-  },
-  cardActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    marginTop: Spacing.one,
-  },
-  shareButton: {
-    backgroundColor: WizardColors.accent,
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: 10,
-    flex: 1,
-    alignItems: 'center',
-  },
-  shareButtonText: {
-    color: '#00332C',
-  },
-  deleteButton: {
-    paddingHorizontal: Spacing.three,
-    paddingVertical: Spacing.two,
-    borderRadius: 10,
-    backgroundColor: 'rgba(239, 83, 80, 0.12)',
-  },
-  deleteButtonText: {
-    color: WizardColors.error,
-  },
-  buttonPressed: {
-    opacity: 0.8,
+  emptyHint: {
+    fontSize: 16,
+    lineHeight: 24,
+    textAlign: 'center',
+    maxWidth: 300,
   },
 });

@@ -2,9 +2,10 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing, WizardColors } from '@/constants/theme';
-import type { PreflightResult } from '@/lib/preflight';
-import type { SavedCapture } from '@/lib/captures';
+import { t } from '@/i18n';
 import { formatDuration } from '@/lib/captures';
+import type { SavedCapture } from '@/lib/captures';
+import type { PreflightResult } from '@/lib/preflight';
 
 interface CaptureResultSheetProps {
   visible: boolean;
@@ -40,32 +41,33 @@ export function CaptureResultSheet({
           <View style={[styles.statusBadge, success ? styles.statusSuccess : styles.statusWarn]}>
             <Text style={styles.statusEmoji}>{success ? '✅' : '⚠️'}</Text>
             <Text style={styles.statusTitle}>
-              {success ? 'Карта готова!' : 'Лучше переснять'}
+              {success ? t('result.successTitle') : t('result.warnTitle')}
             </Text>
           </View>
 
           <Text style={styles.subtitle}>
-            {success
-              ? 'Съёмка прошла проверку качества. Можно отправить bundle на Mac.'
-              : 'Съёмка сохранена, но качество можно улучшить. Посмотрите подсказки ниже.'}
+            {success ? t('result.successSubtitle') : t('result.warnSubtitle')}
           </Text>
 
           <View style={styles.metaCard}>
             <Text style={styles.metaLine}>
-              {formatDuration(capture.durationSec)} · {capture.poseCount} кадров позы
+              {t('result.metaLine', {
+                duration: formatDuration(capture.durationSec),
+                count: capture.poseCount,
+              })}
             </Text>
             <Text style={styles.metaMuted}>
               {capture.depthFrameCount > 0
-                ? `LiDAR: ${capture.depthFrameCount} кадров глубины`
-                : 'Без LiDAR (монокулярный режим)'}
+                ? t('result.lidar', { count: capture.depthFrameCount })
+                : t('result.noLidar')}
               {' · '}
-              {capture.floorDetected ? 'пол найден' : 'пол не найден'}
+              {capture.floorDetected ? t('captures.floorFound') : t('captures.floorNotFound')}
             </Text>
           </View>
 
           {!success && preflight.issues.length > 0 ? (
             <ScrollView style={styles.issuesScroll} contentContainerStyle={styles.issuesContent}>
-              <Text style={styles.issuesTitle}>Что исправить:</Text>
+              <Text style={styles.issuesTitle}>{t('result.issuesTitle')}</Text>
               {preflight.issues.map((issue) => (
                 <View key={issue.code} style={styles.issueRow}>
                   <Text style={styles.issueBullet}>•</Text>
@@ -77,7 +79,7 @@ export function CaptureResultSheet({
 
           {buildCommand ? (
             <View style={styles.devBlock}>
-              <Text style={styles.devLabel}>Для разработчиков (Mac)</Text>
+              <Text style={styles.devLabel}>{t('result.devLabel')}</Text>
               <Text style={styles.devCommand} selectable>
                 {buildCommand}
               </Text>
@@ -87,25 +89,30 @@ export function CaptureResultSheet({
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={t('result.shareAccessibility')}
               onPress={onShare}
               style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}>
-              <Text style={styles.primaryButtonText}>Поделиться bundle</Text>
+              <Text style={styles.primaryButtonText}>{t('result.share')}</Text>
             </Pressable>
 
             {!success ? (
               <Pressable
                 accessibilityRole="button"
+                accessibilityLabel={t('result.reshootAccessibility')}
                 onPress={onReshoot}
                 style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}>
-                <Text style={styles.secondaryButtonText}>Переснять</Text>
+                <Text style={styles.secondaryButtonText}>{t('result.reshoot')}</Text>
               </Pressable>
             ) : null}
 
             <Pressable
               accessibilityRole="button"
+              accessibilityLabel={t('result.dismissAccessibility')}
               onPress={onDismiss}
               style={({ pressed }) => [styles.ghostButton, pressed && styles.buttonPressed]}>
-              <Text style={styles.ghostButtonText}>{success ? 'Готово' : 'Оставить как есть'}</Text>
+              <Text style={styles.ghostButtonText}>
+                {success ? t('result.done') : t('result.keepAnyway')}
+              </Text>
             </Pressable>
           </View>
         </SafeAreaView>

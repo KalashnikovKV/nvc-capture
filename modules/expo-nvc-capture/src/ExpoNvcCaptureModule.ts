@@ -8,6 +8,8 @@ import type {
 
 declare class ExpoNvcCaptureModule extends NativeModule<ExpoNvcCaptureModuleEvents> {
   isSupported(): boolean;
+  getCameraPermissionStatus?(): string;
+  requestCameraPermission?(): Promise<string>;
   startSession(): Promise<void>;
   stopSession(): Promise<void>;
   resumeSessionIfNeeded(): void;

@@ -1,5 +1,10 @@
 package expo.modules.nvccapture
 
+import android.Manifest
+import expo.modules.interfaces.permissions.Permissions
+import expo.modules.interfaces.permissions.PermissionsResponse
+import expo.modules.interfaces.permissions.PermissionsStatus
+import expo.modules.kotlin.Promise
 import expo.modules.kotlin.modules.Module
 import expo.modules.kotlin.modules.ModuleDefinition
 
@@ -25,12 +30,39 @@ class ExpoNvcCaptureModule : Module() {
       captureManager.isSupported()
     }
 
+    Function("getCameraPermissionStatus") {
+      captureManager.getCameraPermissionStatus()
+    }
+
+    AsyncFunction("requestCameraPermission") { promise: Promise ->
+      Permissions.askForPermissionsWithPermissionsManager(
+        appContext.permissions,
+        object : expo.modules.core.Promise {
+          override fun resolve(value: Any?) {
+            val responses = value as? Map<*, *>
+            val camera = responses?.get(Manifest.permission.CAMERA) as? PermissionsResponse
+            val status = if (camera?.status == PermissionsStatus.GRANTED) "granted" else "denied"
+            promise.resolve(status)
+          }
+
+          override fun reject(code: String, message: String?, cause: Throwable?) {
+            promise.reject(code, message ?: "Permission request failed", cause)
+          }
+        },
+        Manifest.permission.CAMERA,
+      )
+    }
+
     AsyncFunction("startSession") {
       captureManager.startSession()
     }
 
     AsyncFunction("stopSession") {
       captureManager.stopSession()
+    }
+
+    Function("resumeSessionIfNeeded") {
+      captureManager.resumeSessionIfNeeded()
     }
 
     AsyncFunction("startRecording") {

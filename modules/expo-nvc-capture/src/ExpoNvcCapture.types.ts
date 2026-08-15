@@ -113,6 +113,24 @@ export interface CaptureResult {
 
 export type TrackingState = 'normal' | 'limited' | 'notAvailable';
 
+export type TrackingReasonCode =
+  | ''
+  | 'initializing'
+  | 'starting'
+  | 'excessive_motion'
+  | 'insufficient_features'
+  | 'insufficient_light'
+  | 'relocalizing'
+  | 'limited_unknown'
+  | 'unavailable'
+  | 'permission_denied'
+  | 'session_stopped'
+  | 'tracking_paused'
+  | 'tracking_stopped'
+  | 'preview_hidden'
+  | 'waiting_preview'
+  | 'bad_state';
+
 export interface CaptureZoneStatus {
   pathLengthM: number;
   horizontalSpanXM: number;
@@ -127,6 +145,7 @@ export interface CaptureStatusEvent {
   poseCount: number;
   trackingState: TrackingState;
   trackingReason?: string;
+  trackingReasonCode?: TrackingReasonCode;
   zone?: CaptureZoneStatus;
   depthSupported?: boolean;
   depthFrameCount?: number;

@@ -1,19 +1,29 @@
 import type { PoseFrame, Transform4x4 } from 'expo-nvc-capture';
 
-/** Target map footprint: 80 cm × 80 cm horizontal zone (Y-up world). */
-export const MAP_ZONE_MAX_M = 0.8;
-export const MAP_ZONE_SOFT_MAX_M = 0.92;
-export const MAP_ZONE_LABEL = '80×80 см';
+import { localizePreflightMessage } from '@/i18n';
+import {
+  MAP_ZONE_LABEL,
+  MAP_ZONE_MAX_M,
+  MAP_ZONE_SOFT_MAX_M,
+  MAX_RECORDING_DURATION_SEC,
+  MIN_ORBIT_PATH_M,
+  MIN_YAW_COVERAGE_DEG,
+  RECOMMENDED_DURATION_MAX_SEC,
+  RECOMMENDED_DURATION_MIN_SEC,
+  ZONE_CONSTANTS,
+} from '@/lib/capture-zone-constants';
 
-/** Minimum camera travel while orbiting a small zone. */
-export const MIN_ORBIT_PATH_M = 0.28;
-
-/** Need enough viewpoints around the patch, not just a tiny pan. */
-export const MIN_YAW_COVERAGE_DEG = 90;
-
-export const RECOMMENDED_DURATION_MIN_SEC = 10;
-export const RECOMMENDED_DURATION_MAX_SEC = 30;
-export const MAX_RECORDING_DURATION_SEC = RECOMMENDED_DURATION_MAX_SEC;
+export {
+  MAP_ZONE_LABEL,
+  MAP_ZONE_MAX_M,
+  MAP_ZONE_SOFT_MAX_M,
+  MAX_RECORDING_DURATION_SEC,
+  MIN_ORBIT_PATH_M,
+  MIN_YAW_COVERAGE_DEG,
+  RECOMMENDED_DURATION_MAX_SEC,
+  RECOMMENDED_DURATION_MIN_SEC,
+  ZONE_CONSTANTS,
+};
 
 export interface CaptureZoneMetrics {
   pathLengthM: number;
@@ -100,30 +110,34 @@ export function validateCaptureZone(
   const issues: CaptureZoneIssue[] = [];
 
   if (metrics.pathLengthM < MIN_ORBIT_PATH_M) {
+    const fallback = `Мало движения вокруг зоны (${metrics.pathLengthM.toFixed(2)} м). Медленно обойдите круг, не стойте на месте.`;
     issues.push({
       code: 'orbit_too_small',
-      message: `Мало движения вокруг зоны (${metrics.pathLengthM.toFixed(2)} м). Медленно обойдите круг, не стойте на месте.`,
+      message: localizePreflightMessage('orbit_too_small', fallback),
     });
   }
 
   if (metrics.yawCoverageDeg < MIN_YAW_COVERAGE_DEG) {
+    const fallback = `Мало смены ракурсов (${Math.round(metrics.yawCoverageDeg)}°). Пройдите вокруг и покажите все стороны.`;
     issues.push({
       code: 'yaw_too_limited',
-      message: `Мало смены ракурсов (${Math.round(metrics.yawCoverageDeg)}°). Пройдите вокруг и покажите все стороны.`,
+      message: localizePreflightMessage('yaw_too_limited', fallback),
     });
   }
 
   if (metrics.maxHorizontalSpanM > MAP_ZONE_SOFT_MAX_M) {
+    const fallback = `Зона съёмки слишком большая (${metrics.maxHorizontalSpanM.toFixed(2)} м). Держитесь над участком ${MAP_ZONE_LABEL}.`;
     issues.push({
       code: 'zone_too_large',
-      message: `Зона съёмки слишком большая (${metrics.maxHorizontalSpanM.toFixed(2)} м). Держитесь над участком ${MAP_ZONE_LABEL}.`,
+      message: localizePreflightMessage('zone_too_large', fallback),
     });
   }
 
   if (durationSec < RECOMMENDED_DURATION_MIN_SEC) {
+    const fallback = `Короткая запись (${durationSec.toFixed(1)} с). Для зоны ${MAP_ZONE_LABEL} лучше ${RECOMMENDED_DURATION_MIN_SEC}–${RECOMMENDED_DURATION_MAX_SEC} с.`;
     issues.push({
       code: 'duration_short_for_zone',
-      message: `Короткая запись (${durationSec.toFixed(1)} с). Для зоны ${MAP_ZONE_LABEL} лучше ${RECOMMENDED_DURATION_MIN_SEC}–${RECOMMENDED_DURATION_MAX_SEC} с.`,
+      message: localizePreflightMessage('duration_short_for_zone', fallback),
     });
   }
 

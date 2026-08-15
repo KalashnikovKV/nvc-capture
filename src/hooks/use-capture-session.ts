@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { ExpoNvcCaptureModule, type CaptureResult, type CaptureStatusEvent } from 'expo-nvc-capture';
 
-import { MAX_RECORDING_DURATION_SEC } from '@/lib/capture-zone';
+import { shouldTriggerAutoStop } from '@/lib/capture-session';
 
 const DEFAULT_STATUS: CaptureStatusEvent = {
   isRecording: false,
@@ -10,16 +10,31 @@ const DEFAULT_STATUS: CaptureStatusEvent = {
   poseCount: 0,
   trackingState: 'notAvailable',
   trackingReason: 'Initializing',
+  trackingReasonCode: 'initializing',
 };
 
-export function useCaptureSession(enabled = true) {
+export interface UseCaptureSessionOptions {
+  enabled?: boolean;
+  onAutoStop?: () => void | Promise<void>;
+}
+
+export function useCaptureSession(options: UseCaptureSessionOptions = {}) {
+  const { enabled = true, onAutoStop } = options;
   const [status, setStatus] = useState<CaptureStatusEvent>(DEFAULT_STATUS);
   const [isReady, setIsReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const isSupported = useMemo(() => ExpoNvcCaptureModule.isSupported(), []);
+  const onAutoStopRef = useRef(onAutoStop);
+  const autoStopTriggeredRef = useRef(false);
+
+  useEffect(() => {
+    onAutoStopRef.current = onAutoStop;
+  }, [onAutoStop]);
 
   useEffect(() => {
     if (!enabled) {
+      // Reset readiness when the hook is disabled (e.g. screen blur).
+      // eslint-disable-next-line react-hooks/set-state-in-effect -- intentional session teardown
       setIsReady(false);
       return;
     }
@@ -64,17 +79,24 @@ export function useCaptureSession(enabled = true) {
   };
 
   useEffect(() => {
-    if (!enabled || !status.isRecording || status.durationSec < MAX_RECORDING_DURATION_SEC) {
+    if (!status.isRecording) {
+      autoStopTriggeredRef.current = false;
       return;
     }
 
-    void (async () => {
-      try {
-        await stopRecording();
-      } catch {
-        // handled by capture screen
-      }
-    })();
+    if (
+      !shouldTriggerAutoStop({
+        enabled,
+        isRecording: status.isRecording,
+        durationSec: status.durationSec,
+        alreadyTriggered: autoStopTriggeredRef.current,
+      })
+    ) {
+      return;
+    }
+
+    autoStopTriggeredRef.current = true;
+    void onAutoStopRef.current?.();
   }, [enabled, status.durationSec, status.isRecording]);
 
   return {

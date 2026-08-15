@@ -21,6 +21,16 @@ public class ExpoNvcCaptureModule: Module {
       return ARWorldTrackingConfiguration.isSupported
     }
 
+    Function("getCameraPermissionStatus") {
+      return ARCaptureManager.shared.cameraPermissionStatus()
+    }
+
+    AsyncFunction("requestCameraPermission") { (promise: Promise) in
+      ARCaptureManager.shared.requestCameraPermission { status in
+        promise.resolve(status)
+      }
+    }
+
     AsyncFunction("startSession") {
       try ARCaptureManager.shared.requestSessionStart()
     }

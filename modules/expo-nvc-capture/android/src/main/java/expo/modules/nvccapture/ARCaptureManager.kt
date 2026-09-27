@@ -500,7 +500,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
     val videoFps = if (durationSec > 0) poseSamples.size / durationSec else 0.0
 
     val metadata = JSONObject()
-      .put("capture_mode", "map_zone_1m")
+      .put("capture_mode", "map_zone")
       .put("device_model", Build.MODEL ?: "Android")
       .put("os_version", "Android ${Build.VERSION.RELEASE}")
       .put("video_fps", videoFps)

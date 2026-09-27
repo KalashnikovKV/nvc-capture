@@ -463,7 +463,7 @@ final class ARCaptureManager: NSObject {
 
     let metadataURL = directory.appendingPathComponent("metadata.json")
     var metadata: [String: Any] = [
-      "capture_mode": "map_zone_1m",
+      "capture_mode": "map_zone",
       "device_model": UIDevice.current.model,
       "os_version": "iOS \(UIDevice.current.systemVersion)",
       "video_fps": videoFps,

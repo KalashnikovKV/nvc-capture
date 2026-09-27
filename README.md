@@ -1,50 +1,59 @@
 # NVC Capture
 
-Мобильное приложение для **neuralVideoCartography**: одна кнопка «Запись» → `video.mp4` + `poses.json` в формате schema 1.0.0.
+Mobile capture client for **A System for Creating 3D Game Maps from Video**.
 
-Отдельный проект от Python-пакета [`neuralVideoCartography`](../neuralVideoCartography).
+Records a bounded surface patch on a LiDAR phone and exports a bundle for [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography). Canonical product requirements live in the diploma blueprint / TZ (Russian); this README matches those contracts in English.
 
-## Стек
+## Role in the system
+
+| Stage | Capture app |
+|-------|-------------|
+| **Before diploma (now)** | Record + preflight + local share. Bundle: `video.mp4`, `poses.json`, `metadata.json`, metric depth. **No** cloud upload, **no** in-app map viewer. |
+| **During diploma** | Same capture UX; operator shares / uploads the bundle into the **browser** (or later API). Acceptance platform stays **iOS / iPadOS + LiDAR**. |
+| **After diploma** | Upload straight from the phone; Android enters acceptance. Full game / mandatory Unreal remain out of scope. |
+
+Screens (TZ): record → bundle check → error / reshoot. Browser upload / walk is a separate React SPA, not this app.
+
+## Stack
 
 - **Expo SDK 57** + **React Native 0.86** + **React 19**
-- **Expo Router** (file-based routing)
-- Локальный native module **`expo-nvc-capture`**
-  - iOS: **ARKit** + AVAssetWriter
-  - Android: **ARCore** + MediaCodec/MediaMuxer
+- **Expo Router**
+- Native module **`expo-nvc-capture`**
+  - iOS: **ARKit** + AVAssetWriter (+ **LiDAR** depth on Pro devices) — **MVP acceptance**
+  - Android: **ARCore** (plumbing only; no metric depth; **not** diploma acceptance)
 
-## Требования
+## Requirements
 
 - Node.js 20+
-- Xcode 16+ (iOS, только физическое устройство с ARKit)
-- Android Studio + устройство с ARCore
-- **Expo Go не подходит** — нужен development build (нативный AR-модуль)
+- Xcode 16+ (physical iPhone / iPad with LiDAR for acceptance captures)
+- Android Studio + ARCore device (optional / non-acceptance)
+- **Expo Go is not supported** — development build required
+- Simulator / browser: UI only, no AR recording
 
-## Быстрый старт
+## Quick start
 
 ```bash
 cd nvc-capture
 npm install
 npx expo prebuild
 npx expo run:ios --device
-# или
-npx expo run:android --device
 ```
 
-## Тесты
+## Tests
 
 ```bash
 npm test
 ```
 
-## Использование (зона 80×80 см)
+## Capture flow (80×80 cm map zone)
 
-Цель — **одна карта до 80 cm × 80 cm** (пол + края зоны), не вся комната.
+Default zone **80×80 cm** (configurable; larger = more compute). Metadata writes `"capture_mode": "map_zone"` (legacy `map_zone_1m` is not accepted as map-zone by nvc).
 
-1. Откройте **Сканировать**, дождитесь `AR готов`
-2. Наведите камеру на **участок ~80×80 см** на полу
-3. **Запись** → **10–30 сек** медленно **обойдите зону по кругу**, снимая пол и края
-4. **Стоп** (или автостоп на 30 сек) → preflight проверит размер зоны и обход
-5. **Share bundle** → на Mac `nvc build`
+1. Open **Scan**, wait until AR is ready  
+2. Aim at a floor / table / mock-up patch (~80×80 cm); no close-up faces  
+3. **Record** → slow orbit **10–30 s**, covering floor and zone edges  
+4. **Stop** (auto-stop at 30 s) → preflight  
+5. **Share bundle** → local `nvc build` (before diploma) or browser upload (diploma)
 
 ```bash
 nvc build capture_YYYY-MM-DD_HHMMSS/video.mp4 \
@@ -53,90 +62,83 @@ nvc build capture_YYYY-MM-DD_HHMMSS/video.mp4 \
   --out ./map_artifact
 ```
 
-`nvc` автоматически подстроит глубину и voxel под зону **80×80 см** (по `capture_mode` и span из poses).
+On LiDAR devices the bundle includes metric ARKit depth and a floor plane — nvc uses `metric_depth_fusion` (acceptance path). Without depth, monocular runs only if enabled in nvc config (S3; not acceptance).
 
-На устройствах с **LiDAR** bundle дополнительно содержит метрическую глубину ARKit и плоскость пола — `nvc` использует их вместо монокулярной оценки, что убирает «размазывание» объекта и плавающий пол.
+Green AR rails show the target square; **Record** locks the zone (orange rails) and writes `zone_anchor` (`size_m` ≈ `0.8`).
 
-Перед записью наведите камеру на участок — в AR появятся **зелёные рельсы** 80×80 см. Нажатие **Запись** фиксирует зону (**оранжевые рельсы**, «Zone locked») и пишет `zone_anchor` в `metadata.json`. `nvc build` обрежет облако точек ровно по этому квадрату.
+### How to shoot (TZ §4.3 / §5)
 
-### Как снимать 80×80 см
+- Hold phone **~0.5–0.8 m** above the surface (guidance, not a hard reject)
+- Orbit the patch; do not scan the whole room
+- Show all four sides and corners
+- Keep moving: **path ≥ 0.28 m**, **yaw ≥ 90°**
+- Horizontal span by poses **≤ 0.92 m**
 
-- Держите телефон на **~0.5–0.8 m** над полом, наклон 30–45°
-- Идите **по кругу** вокруг патча (~0.4 m радиус), не по всей комнате
-- Покажите **все 4 стороны** зоны + углы
-- Не стойте на месте — нужен **обход** (~0.28 m+ пути) и **смена ракурса** (90°+)
+## Preflight (in-app)
 
-## Preflight (в приложении)
+Aligned with suitable / unsuitable input in the TZ:
 
-- video ≥ 5 сек, poses валидны
-- **path ≥ 0.28 m** — был обход, не статичная съёмка
-- **yaw ≥ 90°** — разные ракурсы
-- **horizontal span ≤ ~0.92 m** — не сняли полкомнаты
-- рекомендуется **10–30 сек**
+- Continuous clip **10–30 s** (hard cap 30 s); poses schema 1.0.0 valid
+- **path ≥ 0.28 m** — not a static take  
+- **yaw ≥ 90°**  
+- **horizontal span ≤ ~0.92 m**  
+- Tracking breaks / bad timestamps → fail closed, ask to reshoot  
 
-## Выходные файлы
+Fail preflight rather than shipping a bad bundle into the pipeline.
 
-Каждая съёмка сохраняется в `Documents/captures/<capture_id>/`:
+## Output files
 
 ```text
-capture_2026-08-06_161500/
+Documents/captures/<capture_id>/
 ├── video.mp4
 ├── poses.json
 ├── metadata.json
-└── depth/               # только iPhone Pro / iPad Pro с LiDAR
+└── depth/               # LiDAR (iPhone / iPad Pro) — required for acceptance material
     ├── index.json
-    ├── 000000.depth     # float32 LE, метры
-    ├── 000000.conf      # uint8, 0=low 1=medium 2=high
+    ├── 000000.depth     # float32 LE, meters
+    ├── 000000.conf      # uint8 confidence
     └── ...
 ```
 
 ### poses.json
 
 - `schema_version`: `"1.0.0"`
-- `coordinate_system`: Y-up, meters, `camera_to_world`
+- Y-up, meters, `camera_to_world`
 - `source`: `"arkit"` | `"arcore"`
-- `frames[]`: `{ timestamp_sec, transform }` — timestamp от **старта video**
+- `frames[]`: `{ timestamp_sec, transform }` from **video start**
 
 ### metadata.json
 
-Кроме размеров видео и длительности содержит три блока, на которые опирается `nvc build`:
-
-- `camera_intrinsics` — реальные `fx, fy, cx, cy, width, height` из ARKit/ARCore вместо угадывания FOV
-- `floor_plane` — плоскость пола из `ARPlaneAnchor`: `y`, `normal`, `center`, `extent`, `classification`
-- `zone_anchor` — **заблокированная зона 80×80 см** при нажатии Record: `size_m`, `center`, `transform` (camera_to_world), `source`
-- `depth` — доступность метрической глубины: `available`, `source`, `width`, `height`, `frame_count`, `index`
+- `capture_mode`: `"map_zone"`
+- `camera_intrinsics`, `floor_plane`, `zone_anchor` (`size_m`, `center`, `transform`, …)
+- `depth`: `{ available, source, width, height, frame_count, index }`
 
 ### depth/index.json
 
-Метрическая глубина ARKit (LiDAR), выровненная по кадрам видео. Пишется ~5 раз в секунду, до 200 кадров.
+Metric LiDAR ~5 Hz, up to 200 frames; timestamps share the poses clock. Intrinsics already scaled to the depth resolution.
 
-- `format`: `float32_le`, `units`: `meters` — плотный массив `width × height` без padding
-- `intrinsics` — intrinsics, **уже пересчитанные** под разрешение depth-карты (обычно 256×192)
-- `frames[]`: `{ timestamp_sec, depth_file, confidence_file }` — timestamp в той же шкале, что и `poses.json`
+Without LiDAR: `"depth": { "available": false }`.
 
-Если глубины нет (нет LiDAR или Android), в `metadata.json` будет `"depth": { "available": false }`,
-и `nvc` откатится на монокулярную оценку глубины.
-
-## Структура проекта
+## Project layout
 
 ```text
 nvc-capture/
 ├── src/
-│   ├── app/              # Expo Router screens
-│   ├── hooks/            # useCaptureSession
-│   ├── lib/              # poses, preflight, captures, capture-flow
-│   └── __tests__/        # unit tests
-└── modules/
-    └── expo-nvc-capture/ # ARKit/ARCore native module
+│   ├── app/
+│   ├── hooks/
+│   ├── lib/              # preflight, zone constants (0.8 / 0.92), storage
+│   └── __tests__/
+└── modules/expo-nvc-capture/
 ```
 
-## Связанные документы
+## Related docs
 
 - [MOBILE_APP_REQUIREMENTS.md](../neuralVideoCartography/docs/MOBILE_APP_REQUIREMENTS.md)
 - [poses.schema.json](../neuralVideoCartography/schemas/poses.schema.json)
+- [metadata.schema.json](../neuralVideoCartography/schemas/metadata.schema.json)
 
-## Ограничения MVP
+## Scope limits
 
-- AR preview + запись только на физических устройствах
-- Web / симулятор: UI без AR
-- Upload в облако, 3D preview — не входят в MVP
+- **In:** LiDAR capture, zone lock, preflight, local bundle export  
+- **Not in this app:** cloud upload, 3D map preview, admin panel, game  
+- **Not diploma acceptance:** Android, simulator, browser recording  

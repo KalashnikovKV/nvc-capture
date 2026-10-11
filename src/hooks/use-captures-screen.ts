@@ -4,6 +4,7 @@ import { Alert } from 'react-native';
 
 import { t } from '@/i18n';
 import { captureRepository, type SavedCapture } from '@/lib/capture-repository';
+import { openMapsInBrowser } from '@/lib/open-maps-browser';
 import { confirmAndShareCapture } from '@/lib/share-capture';
 
 export function useCapturesScreen() {
@@ -13,7 +14,8 @@ export function useCapturesScreen() {
   const loadCaptures = useCallback(async () => {
     setIsRefreshing(true);
     try {
-      setCaptures(await captureRepository.listCaptures());
+      const saved = await captureRepository.listCaptures();
+      setCaptures(saved.filter((capture) => capture.preflightOk));
     } finally {
       setIsRefreshing(false);
     }
@@ -25,8 +27,12 @@ export function useCapturesScreen() {
     }, [loadCaptures]),
   );
 
-  const handleShare = useCallback((capture: SavedCapture) => {
+  const handleSend = useCallback((capture: SavedCapture) => {
     confirmAndShareCapture(capture, (entry) => captureRepository.shareCaptureBundle(entry));
+  }, []);
+
+  const handleOpenBrowser = useCallback(() => {
+    openMapsInBrowser();
   }, []);
 
   const handleDelete = useCallback(
@@ -48,7 +54,8 @@ export function useCapturesScreen() {
     captures,
     isRefreshing,
     loadCaptures,
-    handleShare,
+    handleSend,
+    handleOpenBrowser,
     handleDelete,
   };
 }

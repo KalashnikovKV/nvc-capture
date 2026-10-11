@@ -1,40 +1,27 @@
 import { Platform, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import type { CaptureStatusEvent } from 'expo-nvc-capture';
-
-import { CaptureChecklist } from '@/components/capture-checklist';
-import { CaptureWarningBanner } from '@/components/capture-warning-banner';
 import { ThemedText } from '@/components/themed-text';
 import { WizardProgress } from '@/components/wizard-progress';
 import { Spacing, WizardColors } from '@/constants/theme';
 import { t } from '@/i18n';
-import type { CaptureWarning } from '@/lib/capture-hints';
 import type { WizardStepId } from '@/lib/wizard-steps';
 
 interface CaptureOverlayProps {
   activeStep: WizardStepId;
-  stepHint: string;
+  hint: string;
   trackingStatus: { label: string; tone: 'ok' | 'warn' | 'error' };
-  liveWarning: CaptureWarning | null;
-  recordingChecklist: { id: string; label: string; done: boolean; hint?: string }[];
   isExpoGo: boolean;
-  status: CaptureStatusEvent;
-  isSupported: boolean;
 }
 
 export function CaptureOverlay({
   activeStep,
-  stepHint,
+  hint,
   trackingStatus,
-  liveWarning,
-  recordingChecklist,
   isExpoGo,
-  status,
-  isSupported,
 }: CaptureOverlayProps) {
   return (
-    <SafeAreaView style={styles.overlay} pointerEvents="box-none">
+    <SafeAreaView style={styles.overlay} pointerEvents="box-none" edges={['top', 'left', 'right']}>
       <View style={styles.topPanel}>
         <View style={styles.headerRow}>
           <ThemedText type="subtitle" style={styles.appTitle}>
@@ -48,28 +35,33 @@ export function CaptureOverlay({
               trackingStatus.tone === 'error' && styles.trackingError,
             ]}
             accessibilityLabel={trackingStatus.label}>
-            <View style={styles.trackingDot} />
-            <Text style={styles.trackingText}>{trackingStatus.label}</Text>
+            <View
+              style={[
+                styles.trackingDot,
+                trackingStatus.tone === 'ok' && styles.trackingDotOk,
+                trackingStatus.tone === 'warn' && styles.trackingDotWarn,
+                trackingStatus.tone === 'error' && styles.trackingDotError,
+              ]}
+            />
+            <Text
+              style={[
+                styles.trackingText,
+                trackingStatus.tone === 'ok' && styles.trackingTextOk,
+                trackingStatus.tone === 'warn' && styles.trackingTextWarn,
+                trackingStatus.tone === 'error' && styles.trackingTextError,
+              ]}>
+              {trackingStatus.label}
+            </Text>
           </View>
         </View>
 
-        <View style={styles.wizardCard}>
-          <WizardProgress activeStep={activeStep} />
-          {stepHint ? <Text style={styles.stepHint}>{stepHint}</Text> : null}
+        <WizardProgress activeStep={activeStep} />
+        {hint ? <Text style={styles.stepHint}>{hint}</Text> : null}
 
-          <CaptureWarningBanner warning={liveWarning} />
-
-          {status.isRecording ? (
-            <CaptureChecklist items={recordingChecklist} compact />
-          ) : null}
-
-          {isExpoGo && Platform.OS !== 'web' ? (
-            <Text style={styles.expoGoHint}>{t('capture.expoGoHint')}</Text>
-          ) : null}
-        </View>
+        {isExpoGo && Platform.OS !== 'web' ? (
+          <Text style={styles.expoGoHint}>{t('capture.expoGoHint')}</Text>
+        ) : null}
       </View>
-
-      <View style={styles.spacer} />
     </SafeAreaView>
   );
 }
@@ -83,10 +75,17 @@ export function CapturePlaceholder() {
   );
 }
 
+const textShadow = {
+  textShadowColor: 'rgba(0,0,0,0.65)',
+  textShadowOffset: { width: 0, height: 1 },
+  textShadowRadius: 4,
+} as const;
+
 const styles = StyleSheet.create({
   overlay: {
     ...StyleSheet.absoluteFill,
-    padding: Spacing.three,
+    paddingHorizontal: 20,
+    paddingTop: Spacing.two,
   },
   topPanel: {
     gap: Spacing.two,
@@ -95,61 +94,75 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: Spacing.two,
   },
   appTitle: {
     color: WizardColors.textOnDark,
     fontSize: 22,
+    lineHeight: 28,
     fontWeight: '700',
+    ...textShadow,
   },
   trackingPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     paddingHorizontal: 10,
-    paddingVertical: 5,
-    borderRadius: 20,
-    backgroundColor: WizardColors.overlayLight,
+    paddingVertical: 4,
+    borderRadius: 999,
+    backgroundColor: 'rgba(127, 29, 29, 0.85)',
   },
   trackingOk: {
-    backgroundColor: 'rgba(76, 175, 80, 0.25)',
+    backgroundColor: 'rgba(6, 78, 59, 0.85)',
   },
   trackingWarn: {
-    backgroundColor: 'rgba(255, 152, 0, 0.25)',
+    backgroundColor: 'rgba(120, 53, 15, 0.85)',
   },
   trackingError: {
-    backgroundColor: 'rgba(239, 83, 80, 0.25)',
+    backgroundColor: 'rgba(127, 29, 29, 0.85)',
   },
   trackingDot: {
-    width: 8,
-    height: 8,
+    width: 7,
+    height: 7,
     borderRadius: 4,
-    backgroundColor: WizardColors.success,
+    backgroundColor: '#FECACA',
+  },
+  trackingDotOk: {
+    backgroundColor: '#A7F3D0',
+  },
+  trackingDotWarn: {
+    backgroundColor: '#FFEDD5',
+  },
+  trackingDotError: {
+    backgroundColor: '#FECACA',
   },
   trackingText: {
-    color: WizardColors.textOnDark,
+    color: '#FECACA',
     fontSize: 13,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  wizardCard: {
-    backgroundColor: WizardColors.overlay,
-    borderRadius: 18,
-    padding: Spacing.three,
-    gap: Spacing.two,
+  trackingTextOk: {
+    color: '#A7F3D0',
+  },
+  trackingTextWarn: {
+    color: '#FFEDD5',
+  },
+  trackingTextError: {
+    color: '#FECACA',
   },
   stepHint: {
     color: WizardColors.textOnDark,
     fontSize: 15,
     fontWeight: '600',
     lineHeight: 22,
+    ...textShadow,
   },
   expoGoHint: {
-    color: '#ffcc80',
+    color: '#FFCC80',
     fontSize: 13,
     lineHeight: 18,
     fontWeight: '600',
-  },
-  spacer: {
-    flex: 1,
+    ...textShadow,
   },
   placeholder: {
     flex: 1,

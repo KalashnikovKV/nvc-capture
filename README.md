@@ -30,14 +30,73 @@ Screens (TZ): record → bundle check → error / reshoot. Browser upload / walk
 - **Expo Go is not supported** — development build required
 - Simulator / browser: UI only, no AR recording
 
-## Quick start
+## Run on a phone
+
+Expo Go cannot load the AR module. `npx expo start` only serves JavaScript and opens Expo Go. Recording needs a development build installed on a physical iPhone or iPad. The simulator shows the UI and does not record.
+
+Unlock the phone and connect it with a cable. In **Settings → Developer** the computer must be trusted.
+
+### 1. Point the developer tools at Xcode
+
+Command Line Tools are not enough. If `xcode-select -p` prints `/Library/Developer/CommandLineTools`, switch it:
+
+```bash
+sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+```
+
+### 2. Install dependencies and generate the native project
 
 ```bash
 cd nvc-capture
 npm install
 npx expo prebuild
-npx expo run:ios --device
 ```
+
+Run `prebuild` again only when native config changes. It rewrites `ios/` and clears the signing team chosen in Xcode.
+
+### 3. Choose a development team
+
+A device build cannot be installed while **Team** is **None**.
+
+```bash
+open ios/NVCCapture.xcworkspace
+```
+
+Select the **NVCCapture** target → **Signing & Capabilities** → **Team**. Leave **Automatically manage signing** on. Bundle id is `dev.neuralvideocartography.capture`.
+
+If the Team list is empty, add an Apple ID in Xcode → Settings → Accounts, then pick it here.
+
+### 4. Start Metro
+
+In one terminal:
+
+```bash
+npx expo start --dev-client
+```
+
+Leave it running. The dev client on the phone loads the interface from this server.
+
+### 5. Build and install on that phone
+
+In a second terminal, pass the phone's own name from `xcrun devicectl list devices`. A simulator often has the same model name (`iPhone 15 Pro`); that name installs the simulator build, not the phone.
+
+```bash
+xcrun devicectl list devices
+npx expo run:ios --device "iPhoneS"
+```
+
+Replace `iPhoneS` with the **Name** column of the connected phone. A successful device build prints `Debug-iphoneos` (not `Debug-iphonesimulator`) and replaces the app already on the phone.
+
+### If the build succeeds and install fails with `InvalidHostID`
+
+The `.app` is already built. Expo's installer failed the pairing handshake. Install that binary with `devicectl`, using the **Identifier** from `xcrun devicectl list devices` and the `Debug-iphoneos/NVCCapture.app` path printed above `Build Succeeded`:
+
+```bash
+xcrun devicectl device install app --device <Identifier> <path-to-NVCCapture.app>
+xcrun devicectl device process launch --device <Identifier> dev.neuralvideocartography.capture
+```
+
+The phone must stay unlocked. Metro from step 4 has to be running so the app can load the current interface.
 
 ## Tests
 

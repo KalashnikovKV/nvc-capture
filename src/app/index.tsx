@@ -1,8 +1,9 @@
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ExpoNvcCaptureView } from 'expo-nvc-capture';
 
+import { CAPTURE_TAB_BAR_BODY } from '@/components/capture-tab-bar';
 import { CaptureControls } from '@/components/capture-controls';
 import { CaptureOverlay, CapturePlaceholder } from '@/components/capture-overlay';
 import { CaptureResultSheet } from '@/components/capture-result-sheet';
@@ -14,6 +15,7 @@ import { useCaptureScreen } from '@/hooks/use-capture-screen';
 
 export default function CaptureScreen() {
   const screen = useCaptureScreen();
+  const insets = useSafeAreaInsets();
 
   const showCamera = Platform.OS !== 'web' && screen.isSupported && screen.cameraGranted;
   const showPermissionPrompt =
@@ -31,19 +33,15 @@ export default function CaptureScreen() {
 
       <CaptureOverlay
         activeStep={screen.activeStep}
-        stepHint={screen.stepHint}
+        hint={screen.hint}
         trackingStatus={screen.trackingStatus}
-        liveWarning={screen.liveWarning}
-        recordingChecklist={screen.recordingChecklist}
         isExpoGo={screen.isExpoGo}
-        status={screen.status}
-        isSupported={screen.isSupported}
       />
 
-      <SafeAreaView style={styles.controlsHost} pointerEvents="box-none">
+      <View
+        style={[styles.controlsHost, { bottom: insets.bottom + CAPTURE_TAB_BAR_BODY + Spacing.two }]}
+        pointerEvents="box-none">
         <CaptureControls
-          isReady={screen.isReady}
-          isSupported={screen.isSupported}
           isSaving={screen.isSaving}
           isRecording={screen.status.isRecording}
           durationSec={screen.status.durationSec}
@@ -52,16 +50,15 @@ export default function CaptureScreen() {
           recordLabel={screen.recordLabel}
           onRecordPress={screen.handleRecordPress}
         />
-      </SafeAreaView>
+      </View>
 
       <CaptureResultSheet
         visible={screen.resultVisible}
         preflight={screen.lastPreflight}
         capture={screen.lastCapture}
-        buildCommand={screen.buildCommand}
-        onShare={screen.handleShare}
+        onSend={screen.handleSendBundle}
+        onOpenBrowser={screen.handleOpenBrowser}
         onReshoot={screen.dismissResult}
-        onDismiss={screen.dismissResult}
       />
 
       <OnboardingModal
@@ -106,7 +103,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: Spacing.three,
     right: Spacing.three,
-    bottom: Spacing.three,
   },
   permissionPlaceholder: {
     flex: 1,

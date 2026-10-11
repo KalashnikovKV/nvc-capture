@@ -2,8 +2,8 @@ import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-nati
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Spacing, WizardColors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
-import { formatDuration } from '@/lib/captures';
 import type { SavedCapture } from '@/lib/captures';
 import type { PreflightResult } from '@/lib/preflight';
 
@@ -11,264 +11,286 @@ interface CaptureResultSheetProps {
   visible: boolean;
   preflight: PreflightResult | null;
   capture: SavedCapture | null;
-  buildCommand: string | null;
-  onShare: () => void;
+  onSend: () => void;
+  onOpenBrowser: () => void;
   onReshoot: () => void;
-  onDismiss: () => void;
 }
 
 export function CaptureResultSheet({
   visible,
   preflight,
   capture,
-  buildCommand,
-  onShare,
+  onSend,
+  onOpenBrowser,
   onReshoot,
-  onDismiss,
 }: CaptureResultSheetProps) {
+  const scheme = useColorScheme();
+  const dark = scheme === 'dark';
+
   if (!preflight || !capture) {
     return null;
   }
 
   const success = preflight.ok;
+  const colors = dark ? darkColors : lightColors;
+  const reason = preflight.issues.map((issue) => issue.message).join('\n\n');
 
   return (
-    <Modal animationType="slide" transparent visible={visible}>
-      <View style={styles.backdrop}>
-        <SafeAreaView style={styles.sheet} edges={['bottom']}>
-          <View style={styles.handle} />
-
-          <View style={[styles.statusBadge, success ? styles.statusSuccess : styles.statusWarn]}>
-            <Text style={styles.statusEmoji}>{success ? '✅' : '⚠️'}</Text>
-            <Text style={styles.statusTitle}>
-              {success ? t('result.successTitle') : t('result.warnTitle')}
-            </Text>
-          </View>
-
-          <Text style={styles.subtitle}>
+    <Modal animationType="slide" presentationStyle="fullScreen" visible={visible}>
+      <SafeAreaView style={[styles.screen, { backgroundColor: colors.background }]}>
+        <ScrollView style={styles.scroll} contentContainerStyle={styles.content} bounces={false}>
+          <Text style={[styles.title, { color: colors.title }]}>
+            {success ? t('result.successTitle') : t('result.warnTitle')}
+          </Text>
+          <Text style={[styles.subtitle, { color: colors.subtitle }]}>
             {success ? t('result.successSubtitle') : t('result.warnSubtitle')}
           </Text>
 
-          <View style={styles.metaCard}>
-            <Text style={styles.metaLine}>
-              {t('result.metaLine', {
-                duration: formatDuration(capture.durationSec),
-                count: capture.poseCount,
-              })}
-            </Text>
-            <Text style={styles.metaMuted}>
-              {capture.depthFrameCount > 0
-                ? t('result.lidar', { count: capture.depthFrameCount })
-                : t('result.noLidar')}
-              {' · '}
-              {capture.floorDetected ? t('captures.floorFound') : t('captures.floorNotFound')}
-            </Text>
-          </View>
-
-          {!success && preflight.issues.length > 0 ? (
-            <ScrollView style={styles.issuesScroll} contentContainerStyle={styles.issuesContent}>
-              <Text style={styles.issuesTitle}>{t('result.issuesTitle')}</Text>
-              {preflight.issues.map((issue) => (
-                <View key={issue.code} style={styles.issueRow}>
-                  <Text style={styles.issueBullet}>•</Text>
-                  <Text style={styles.issueText}>{issue.message}</Text>
-                </View>
-              ))}
-            </ScrollView>
-          ) : null}
-
-          {buildCommand ? (
-            <View style={styles.devBlock}>
-              <Text style={styles.devLabel}>{t('result.devLabel')}</Text>
-              <Text style={styles.devCommand} selectable>
-                {buildCommand}
-              </Text>
+          {success ? (
+            <View style={styles.metrics}>
+              <MetricRow
+                label={t('result.duration')}
+                value={t('result.durationValue', { count: Math.max(0, Math.round(capture.durationSec)) })}
+                colors={colors}
+              />
+              <MetricRow
+                label={t('result.poses')}
+                value={String(capture.poseCount)}
+                colors={colors}
+              />
+              <MetricRow
+                label={t('result.depth')}
+                value={
+                  capture.depthFrameCount > 0
+                    ? t('result.lidarValue', { count: capture.depthFrameCount })
+                    : t('result.noLidarValue')
+                }
+                colors={colors}
+                ok={capture.depthFrameCount > 0}
+              />
+              <MetricRow
+                label={t('result.floor')}
+                value={capture.floorDetected ? t('result.floorFound') : t('result.floorMissing')}
+                colors={colors}
+                ok={capture.floorDetected}
+              />
+            </View>
+          ) : reason ? (
+            <View
+              style={[
+                styles.errorBox,
+                { backgroundColor: colors.errorBoxBackground, borderColor: colors.errorBoxBorder },
+              ]}>
+              <Text style={[styles.errorText, { color: colors.errorBoxText }]}>{reason}</Text>
             </View>
           ) : null}
 
-          <View style={styles.actions}>
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('result.shareAccessibility')}
-              onPress={onShare}
-              style={({ pressed }) => [styles.primaryButton, pressed && styles.buttonPressed]}>
-              <Text style={styles.primaryButtonText}>{t('result.share')}</Text>
-            </Pressable>
+          <View style={styles.spacer} />
 
-            {!success ? (
+          <View style={styles.actions}>
+            {success ? (
+              <>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('result.sendAccessibility')}
+                  onPress={onSend}
+                  style={({ pressed }) => [styles.primaryButton, pressed && styles.pressed]}>
+                  <Text style={styles.primaryButtonText}>{t('result.send')}</Text>
+                </Pressable>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('result.openBrowserAccessibility')}
+                  onPress={onOpenBrowser}
+                  style={({ pressed }) => [
+                    styles.secondaryButton,
+                    { borderColor: colors.secondaryBorder },
+                    pressed && styles.pressed,
+                  ]}>
+                  <Text style={[styles.secondaryButtonText, { color: colors.secondaryText }]}>
+                    {t('result.openBrowser')}
+                  </Text>
+                </Pressable>
+              </>
+            ) : (
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={t('result.reshootAccessibility')}
                 onPress={onReshoot}
-                style={({ pressed }) => [styles.secondaryButton, pressed && styles.buttonPressed]}>
-                <Text style={styles.secondaryButtonText}>{t('result.reshoot')}</Text>
+                style={({ pressed }) => [styles.dangerButton, pressed && styles.pressed]}>
+                <Text style={styles.dangerButtonText}>{t('result.reshoot')}</Text>
               </Pressable>
-            ) : null}
-
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={t('result.dismissAccessibility')}
-              onPress={onDismiss}
-              style={({ pressed }) => [styles.ghostButton, pressed && styles.buttonPressed]}>
-              <Text style={styles.ghostButtonText}>
-                {success ? t('result.done') : t('result.keepAnyway')}
-              </Text>
-            </Pressable>
+            )}
           </View>
-        </SafeAreaView>
-      </View>
+        </ScrollView>
+      </SafeAreaView>
     </Modal>
   );
 }
 
+function MetricRow({
+  label,
+  value,
+  colors,
+  ok = true,
+}: {
+  label: string;
+  value: string;
+  colors: SheetColors;
+  ok?: boolean;
+}) {
+  return (
+    <View
+      style={[
+        styles.metricRow,
+        { backgroundColor: colors.rowBackground, borderColor: colors.rowBorder },
+      ]}>
+      <Text style={[styles.metricLabel, { color: colors.rowLabel }]}>{label}</Text>
+      <Text style={[styles.metricValue, { color: ok ? colors.ok : colors.subtitle }]}>{value}</Text>
+    </View>
+  );
+}
+
+interface SheetColors {
+  background: string;
+  title: string;
+  subtitle: string;
+  rowBackground: string;
+  rowBorder: string;
+  rowLabel: string;
+  ok: string;
+  secondaryBorder: string;
+  secondaryText: string;
+  errorBoxBackground: string;
+  errorBoxBorder: string;
+  errorBoxText: string;
+}
+
+const darkColors: SheetColors = {
+  background: '#0B0D10',
+  title: '#FFFFFF',
+  subtitle: 'rgba(255,255,255,0.72)',
+  rowBackground: 'rgba(255,255,255,0.05)',
+  rowBorder: 'rgba(255,255,255,0.08)',
+  rowLabel: '#FFFFFF',
+  ok: '#A7F3D0',
+  secondaryBorder: 'rgba(255,255,255,0.2)',
+  secondaryText: '#FFFFFF',
+  errorBoxBackground: 'rgba(239,83,80,0.12)',
+  errorBoxBorder: 'rgba(239,83,80,0.35)',
+  errorBoxText: '#FECACA',
+};
+
+const lightColors: SheetColors = {
+  background: '#FFFFFF',
+  title: '#111827',
+  subtitle: '#60646C',
+  rowBackground: '#F4F5F7',
+  rowBorder: '#E5E7EB',
+  rowLabel: '#111827',
+  ok: '#047857',
+  secondaryBorder: '#D1D5DB',
+  secondaryText: '#111827',
+  errorBoxBackground: '#FEF2F2',
+  errorBoxBorder: '#FECACA',
+  errorBoxText: '#991B1B',
+};
+
 const styles = StyleSheet.create({
-  backdrop: {
+  screen: {
     flex: 1,
-    justifyContent: 'flex-end',
-    backgroundColor: 'rgba(0,0,0,0.55)',
   },
-  sheet: {
-    backgroundColor: '#1A1D23',
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: Spacing.four,
-    paddingBottom: Spacing.three,
-    maxHeight: '85%',
+  scroll: {
+    flex: 1,
   },
-  handle: {
-    width: 40,
-    height: 4,
-    borderRadius: 2,
-    backgroundColor: 'rgba(255,255,255,0.25)',
-    alignSelf: 'center',
-    marginTop: Spacing.two,
-    marginBottom: Spacing.three,
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: 20,
+    paddingTop: Spacing.four,
+    paddingBottom: Spacing.four,
+    gap: Spacing.three,
   },
-  statusBadge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: 16,
-    marginBottom: Spacing.two,
-  },
-  statusSuccess: {
-    backgroundColor: 'rgba(76, 175, 80, 0.15)',
-  },
-  statusWarn: {
-    backgroundColor: 'rgba(255, 152, 0, 0.15)',
-  },
-  statusEmoji: {
+  title: {
     fontSize: 28,
-  },
-  statusTitle: {
-    color: WizardColors.textOnDark,
-    fontSize: 22,
+    lineHeight: 34,
     fontWeight: '700',
-    flex: 1,
   },
   subtitle: {
-    color: WizardColors.textMutedOnDark,
-    fontSize: 15,
+    fontSize: 16,
     lineHeight: 22,
-    marginBottom: Spacing.three,
   },
-  metaCard: {
-    backgroundColor: 'rgba(255,255,255,0.06)',
+  metrics: {
+    gap: 10,
+    marginTop: Spacing.two,
+  },
+  metricRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
     borderRadius: 12,
-    padding: Spacing.three,
-    gap: 4,
-    marginBottom: Spacing.three,
+    borderWidth: 1,
   },
-  metaLine: {
-    color: WizardColors.textOnDark,
+  metricLabel: {
+    fontSize: 15,
+    flex: 1,
+  },
+  metricValue: {
     fontSize: 15,
     fontWeight: '600',
   },
-  metaMuted: {
-    color: WizardColors.textMutedOnDark,
-    fontSize: 14,
+  errorBox: {
+    marginTop: Spacing.two,
+    padding: 14,
+    borderRadius: 12,
+    borderWidth: 1,
   },
-  issuesScroll: {
-    maxHeight: 140,
-    marginBottom: Spacing.three,
+  errorText: {
+    fontSize: 16,
+    lineHeight: 22,
   },
-  issuesContent: {
-    gap: Spacing.one,
-  },
-  issuesTitle: {
-    color: WizardColors.warning,
-    fontSize: 14,
-    fontWeight: '700',
-    marginBottom: Spacing.one,
-  },
-  issueRow: {
-    flexDirection: 'row',
-    gap: Spacing.one,
-  },
-  issueBullet: {
-    color: WizardColors.warning,
-    fontSize: 14,
-  },
-  issueText: {
-    color: WizardColors.textMutedOnDark,
-    fontSize: 14,
-    flex: 1,
-    lineHeight: 20,
-  },
-  devBlock: {
-    backgroundColor: 'rgba(0,0,0,0.35)',
-    borderRadius: 10,
-    padding: Spacing.two,
-    marginBottom: Spacing.three,
-  },
-  devLabel: {
-    color: WizardColors.textMutedOnDark,
-    fontSize: 12,
-    fontWeight: '600',
-    marginBottom: 4,
-  },
-  devCommand: {
-    color: 'rgba(255,255,255,0.7)',
-    fontSize: 11,
-    fontFamily: 'monospace',
-    lineHeight: 16,
+  spacer: {
+    flexGrow: 1,
+    minHeight: Spacing.four,
   },
   actions: {
-    gap: Spacing.two,
+    gap: 10,
   },
   primaryButton: {
     backgroundColor: WizardColors.accent,
-    borderRadius: 14,
-    paddingVertical: Spacing.three,
+    borderRadius: 12,
+    paddingVertical: 14,
     alignItems: 'center',
   },
   primaryButtonText: {
-    color: '#00332C',
+    color: '#042F2E',
     fontSize: 17,
     fontWeight: '700',
   },
   secondaryButton: {
-    backgroundColor: 'rgba(255,255,255,0.1)',
-    borderRadius: 14,
-    paddingVertical: Spacing.three,
+    backgroundColor: 'transparent',
+    borderRadius: 12,
+    borderWidth: 1,
+    paddingVertical: 14,
     alignItems: 'center',
   },
   secondaryButtonText: {
-    color: WizardColors.textOnDark,
     fontSize: 17,
-    fontWeight: '600',
+    fontWeight: '700',
   },
-  ghostButton: {
-    paddingVertical: Spacing.two,
+  dangerButton: {
+    backgroundColor: WizardColors.error,
+    borderRadius: 12,
+    paddingVertical: 14,
     alignItems: 'center',
   },
-  ghostButtonText: {
-    color: WizardColors.textMutedOnDark,
-    fontSize: 15,
-    fontWeight: '500',
+  dangerButtonText: {
+    color: '#FFFFFF',
+    fontSize: 17,
+    fontWeight: '700',
   },
-  buttonPressed: {
-    opacity: 0.8,
+  pressed: {
+    opacity: 0.85,
   },
 });

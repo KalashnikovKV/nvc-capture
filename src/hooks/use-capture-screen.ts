@@ -19,13 +19,9 @@ import { getLiveCaptureWarning } from '@/lib/capture-hints';
 import { MAX_RECORDING_DURATION_SEC } from '@/lib/capture-zone';
 import { hasCompletedOnboarding } from '@/lib/onboarding';
 import type { PreflightResult } from '@/lib/preflight';
+import { openMapsInBrowser } from '@/lib/open-maps-browser';
 import { confirmAndShareCapture } from '@/lib/share-capture';
-import {
-  getActiveWizardStep,
-  getRecordingChecklist,
-  getStepHint,
-  getTrackingStatusLabel,
-} from '@/lib/wizard-steps';
+import { getActiveWizardStep, getStepHint, getTrackingStatusLabel } from '@/lib/wizard-steps';
 
 export function useCaptureScreen() {
   const finishRecordingRef = useRef<(() => Promise<void>) | null>(null);
@@ -36,7 +32,6 @@ export function useCaptureScreen() {
   const [resultVisible, setResultVisible] = useState(false);
   const [lastCapture, setLastCapture] = useState<SavedCapture | null>(null);
   const [lastPreflight, setLastPreflight] = useState<PreflightResult | null>(null);
-  const [buildCommand, setBuildCommand] = useState<string | null>(null);
   const [onboardingVisible, setOnboardingVisible] = useState(false);
   const [cameraPermission, setCameraPermission] = useState<CameraPermissionStatus>('unavailable');
 
@@ -61,7 +56,6 @@ export function useCaptureScreen() {
       const result = await finishCaptureRecording(stopRecording);
       setLastCapture(result.saved);
       setLastPreflight(result.preflight);
-      setBuildCommand(result.buildCommand);
       setResultVisible(true);
     } catch (captureError) {
       setIsReviewing(false);
@@ -138,18 +132,22 @@ export function useCaptureScreen() {
     setIsReviewing(false);
     setLastCapture(null);
     setLastPreflight(null);
-    setBuildCommand(null);
   }, []);
 
-  const handleShare = useCallback(() => {
+  const handleSendBundle = useCallback(() => {
     if (!lastCapture) {
       return;
     }
 
-    confirmAndShareCapture(lastCapture, (capture) =>
-      captureRepository.shareCaptureBundle(capture),
-    );
-  }, [lastCapture]);
+    const capture = lastCapture;
+    dismissResult();
+    confirmAndShareCapture(capture, (entry) => captureRepository.shareCaptureBundle(entry));
+  }, [dismissResult, lastCapture]);
+
+  const handleOpenBrowser = useCallback(() => {
+    dismissResult();
+    openMapsInBrowser();
+  }, [dismissResult]);
 
   const handleRequestCameraPermission = useCallback(() => {
     void requestCameraPermission().then(setCameraPermission);
@@ -163,7 +161,7 @@ export function useCaptureScreen() {
     status.trackingReason,
   );
   const liveWarning = getLiveCaptureWarning(status);
-  const recordingChecklist = status.isRecording ? getRecordingChecklist(status) : [];
+  const hint = liveWarning?.message || stepHint;
   const isExpoGo = Constants.appOwnership === 'expo';
 
   const recordDisabled =
@@ -187,19 +185,17 @@ export function useCaptureScreen() {
     resultVisible,
     lastCapture,
     lastPreflight,
-    buildCommand,
     onboardingVisible,
     activeStep,
-    stepHint,
+    hint,
     trackingStatus,
-    liveWarning,
-    recordingChecklist,
     isExpoGo,
     recordDisabled,
     recordLabel,
     handleRecordPress,
     dismissResult,
-    handleShare,
+    handleSendBundle,
+    handleOpenBrowser,
     handleRequestCameraPermission,
     setOnboardingVisible,
   };

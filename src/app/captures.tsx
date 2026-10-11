@@ -1,15 +1,18 @@
-import { FlatList, RefreshControl, StyleSheet, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { FlatList, RefreshControl, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { CaptureCard } from '@/components/capture-card';
+import { CAPTURE_TAB_BAR_BODY } from '@/components/capture-tab-bar';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { useCapturesScreen } from '@/hooks/use-captures-screen';
 import { t } from '@/i18n';
 
 export default function CapturesScreen() {
-  const { captures, isRefreshing, loadCaptures, handleShare, handleDelete } = useCapturesScreen();
+  const { captures, isRefreshing, loadCaptures, handleSend, handleOpenBrowser, handleDelete } =
+    useCapturesScreen();
+  const insets = useSafeAreaInsets();
 
   return (
     <ThemedView style={styles.container}>
@@ -20,14 +23,13 @@ export default function CapturesScreen() {
           refreshControl={<RefreshControl refreshing={isRefreshing} onRefresh={loadCaptures} />}
           contentContainerStyle={[
             styles.listContent,
+            { paddingBottom: insets.bottom + CAPTURE_TAB_BAR_BODY + Spacing.four },
             captures.length === 0 && styles.listContentEmpty,
           ]}
           showsVerticalScrollIndicator={false}
           ListEmptyComponent={
             <View style={styles.emptyState}>
-              <View style={styles.emptyIconCircle}>
-                <Text style={styles.emptyEmoji}>🗺️</Text>
-              </View>
+              <View style={styles.emptyIconCircle} />
               <ThemedText style={styles.emptyTitle}>{t('captures.emptyTitle')}</ThemedText>
               <ThemedText themeColor="textSecondary" style={styles.emptyHint}>
                 {t('captures.emptyHint')}
@@ -35,7 +37,12 @@ export default function CapturesScreen() {
             </View>
           }
           renderItem={({ item }) => (
-            <CaptureCard capture={item} onShare={handleShare} onDelete={handleDelete} />
+            <CaptureCard
+              capture={item}
+              onSend={handleSend}
+              onOpenBrowser={handleOpenBrowser}
+              onDelete={handleDelete}
+            />
           )}
         />
       </SafeAreaView>
@@ -51,9 +58,8 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   listContent: {
-    paddingHorizontal: Spacing.four,
+    paddingHorizontal: Spacing.three,
     paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.five,
     gap: Spacing.three,
   },
   listContentEmpty: {
@@ -70,13 +76,8 @@ const styles = StyleSheet.create({
     width: 88,
     height: 88,
     borderRadius: 44,
-    alignItems: 'center',
-    justifyContent: 'center',
     backgroundColor: 'rgba(0, 191, 165, 0.12)',
     marginBottom: Spacing.one,
-  },
-  emptyEmoji: {
-    fontSize: 40,
   },
   emptyTitle: {
     fontSize: 22,

@@ -4,8 +4,6 @@ import { Spacing, WizardColors } from '@/constants/theme';
 import { t } from '@/i18n';
 
 interface CaptureControlsProps {
-  isReady: boolean;
-  isSupported: boolean;
   isSaving: boolean;
   isRecording: boolean;
   durationSec: number;
@@ -16,8 +14,6 @@ interface CaptureControlsProps {
 }
 
 export function CaptureControls({
-  isReady,
-  isSupported,
   isSaving,
   isRecording,
   durationSec,
@@ -28,18 +24,13 @@ export function CaptureControls({
 }: CaptureControlsProps) {
   return (
     <View style={styles.footer}>
-      {!isReady && isSupported ? (
-        <View style={styles.loadingRow}>
-          <ActivityIndicator color={WizardColors.accent} />
-          <Text style={styles.loadingText}>{t('capture.arStarting')}</Text>
-        </View>
-      ) : null}
-
       {error ? <Text style={styles.errorText}>{error}</Text> : null}
 
       {isRecording ? (
         <View style={styles.timerRow} accessibilityLabel={`${durationSec.toFixed(0)} секунд`}>
-          <Text style={styles.timerText}>{durationSec.toFixed(0)} {t('common.sec')}</Text>
+          <Text style={styles.timerText}>
+            {durationSec.toFixed(0)} {t('common.sec')}
+          </Text>
         </View>
       ) : null}
 
@@ -70,28 +61,22 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     paddingBottom: Spacing.one,
   },
-  loadingRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-  },
-  loadingText: {
-    color: WizardColors.textOnDark,
-    fontSize: 15,
-  },
   errorText: {
     color: WizardColors.error,
     textAlign: 'center',
     fontSize: 14,
+    textShadowColor: 'rgba(0,0,0,0.65)',
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 4,
   },
   timerRow: {
-    backgroundColor: WizardColors.overlayLight,
+    backgroundColor: 'rgba(0,0,0,0.55)',
     paddingHorizontal: Spacing.three,
     paddingVertical: Spacing.one,
     borderRadius: 20,
   },
   timerText: {
-    color: WizardColors.accent,
+    color: '#5EEAD4',
     fontSize: 18,
     fontWeight: '700',
     fontVariant: ['tabular-nums'],
@@ -107,13 +92,10 @@ const styles = StyleSheet.create({
     borderColor: '#fff',
   },
   recordButtonActive: {
-    backgroundColor: WizardColors.recordActive,
-    borderRadius: 16,
-    width: 88,
-    height: 56,
+    backgroundColor: '#7F1D1D',
   },
   recordButtonDisabled: {
-    opacity: 0.45,
+    opacity: 0.55,
   },
   recordButtonPressed: {
     transform: [{ scale: 0.96 }],

@@ -2,6 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 import {
   deleteCapture,
+  formatCaptureDateLabel,
   formatDuration,
   listCaptures,
   saveCapture,
@@ -101,6 +102,10 @@ describe('captures', () => {
     expect(formatDuration(0)).toBe('0:00');
     expect(formatDuration(65)).toBe('1:05');
     expect(formatDuration(-3)).toBe('0:00');
+  });
+
+  it('formats a capture date for the map card', () => {
+    expect(formatCaptureDateLabel('capture_2026-10-06_145900')).toBe('6 октября, 14:59');
   });
 
   it('discovers captures on disk and writes index', async () => {

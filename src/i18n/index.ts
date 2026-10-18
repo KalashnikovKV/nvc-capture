@@ -34,9 +34,10 @@ function interpolate(template: string, params?: Record<string, string | number>)
   });
 }
 
-export function setLocale(nextLocale: string): void {
-  locale = nextLocale;
-}
+// Мёртвый код: локаль нигде не переключается, словарь всегда ru.
+// export function setLocale(nextLocale: string): void {
+//   locale = nextLocale;
+// }
 
 export function t(key: TranslationKey, params?: Record<string, string | number>): string {
   const dictionary = dictionaries[locale] ?? ru;

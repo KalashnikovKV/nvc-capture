@@ -9,7 +9,8 @@ export const POSES_SCHEMA_VERSION = '1.0.0' as const;
 
 export const MAX_POSE_GAP_SEC = 0.5;
 export const MIN_DURATION_SEC = 5;
-export const MAX_DURATION_SEC = 60;
+// Мёртвый код: автостоп смотрит на 30 с, эта константа нигде не читается.
+// export const MAX_DURATION_SEC = 60;
 export const MIN_POSE_FRAMES = 2;
 
 export function createEmptyPosesDocument(source: PoseSource = 'unknown'): PosesDocument {

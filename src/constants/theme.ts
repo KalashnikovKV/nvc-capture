@@ -61,8 +61,9 @@ export const Spacing = {
   six: 64,
 } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+// Мёртвый код шаблона Expo: отступы вкладок считаются отдельно.
+// export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+// export const MaxContentWidth = 800;
 
 /** Wizard / capture flow accent palette (dark overlay context). */
 export const WizardColors = {

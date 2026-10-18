@@ -104,6 +104,8 @@ The phone must stay unlocked. Metro from step 4 has to be running so the app can
 npm test
 ```
 
+Jest fails the run when statement, branch, function, or line coverage of `src/` drops below 70%. The same command runs in GitHub Actions on every push and pull request. UI checks use React Native Testing Library. The ARKit session is not driven from CI; that path stays on a development build.
+
 ## Capture flow (80×80 cm map zone)
 
 Default zone **80×80 cm** (configurable; larger = more compute). Metadata writes `"capture_mode": "map_zone"` (legacy `map_zone_1m` is not accepted as map-zone by nvc).

@@ -168,23 +168,24 @@ export function getYawLimitStatus(yawDeg: number): ZoneLimitStatus {
   return yawDeg >= MIN_YAW_COVERAGE_DEG ? 'ok' : 'warn';
 }
 
-export function zoneLimitColor(status: ZoneLimitStatus): string {
-  switch (status) {
-    case 'ok':
-      return '#4caf50';
-    case 'warn':
-      return '#ff9800';
-    case 'over':
-      return '#f44336';
-  }
-}
-
-export function worstZoneLimitStatus(statuses: ZoneLimitStatus[]): ZoneLimitStatus {
-  if (statuses.includes('over')) {
-    return 'over';
-  }
-  if (statuses.includes('warn')) {
-    return 'warn';
-  }
-  return 'ok';
-}
+// Мёртвый код: цвета и худший статус читают только тесты, экран их не рисует.
+// export function zoneLimitColor(status: ZoneLimitStatus): string {
+//   switch (status) {
+//     case 'ok':
+//       return '#4caf50';
+//     case 'warn':
+//       return '#ff9800';
+//     case 'over':
+//       return '#f44336';
+//   }
+// }
+//
+// export function worstZoneLimitStatus(statuses: ZoneLimitStatus[]): ZoneLimitStatus {
+//   if (statuses.includes('over')) {
+//     return 'over';
+//   }
+//   if (statuses.includes('warn')) {
+//     return 'warn';
+//   }
+//   return 'ok';
+// }

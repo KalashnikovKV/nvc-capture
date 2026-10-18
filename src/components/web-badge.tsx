@@ -1,3 +1,5 @@
+// Мёртвый код: файл никуда не импортируется. Оставлен комментарием, не удалён.
+/*
 import { version } from 'expo/package.json';
 import { Image } from 'expo-image';
 import { useColorScheme, StyleSheet } from 'react-native';
@@ -41,3 +43,5 @@ const styles = StyleSheet.create({
     aspectRatio: 123 / 24,
   },
 });
+
+*/

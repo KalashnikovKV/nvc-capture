@@ -85,12 +85,13 @@ export function getLiveCaptureWarning(status: CaptureStatusEvent): CaptureWarnin
   return null;
 }
 
-export function formatCaptureZoneSummaryRu(metrics: {
-  maxHorizontalSpanM: number;
-  pathLengthM: number;
-  yawCoverageDeg: number;
-}): string {
-  return `Зона ${metrics.maxHorizontalSpanM.toFixed(1)} м · обход ${metrics.pathLengthM.toFixed(1)} м · ракурсы ${Math.round(metrics.yawCoverageDeg)}°`;
-}
+// Мёртвый код: экран показывает formatCaptureZoneSummary, не эту строку.
+// export function formatCaptureZoneSummaryRu(metrics: {
+//   maxHorizontalSpanM: number;
+//   pathLengthM: number;
+//   yawCoverageDeg: number;
+// }): string {
+//   return `Зона ${metrics.maxHorizontalSpanM.toFixed(1)} м · обход ${metrics.pathLengthM.toFixed(1)} м · ракурсы ${Math.round(metrics.yawCoverageDeg)}°`;
+// }
 
 export { localizePreflightMessage } from '@/i18n';

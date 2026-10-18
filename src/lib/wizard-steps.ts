@@ -2,15 +2,16 @@ import type { CaptureStatusEvent, TrackingReasonCode } from 'expo-nvc-capture';
 
 import { t } from '@/i18n';
 import { resolveTrackingReasonCode } from '@/lib/tracking-reasons';
-import {
-  getPathLimitStatus,
-  getSpanLimitStatus,
-  getYawLimitStatus,
-  MIN_ORBIT_PATH_M,
-  MIN_YAW_COVERAGE_DEG,
-  RECOMMENDED_DURATION_MAX_SEC,
-  RECOMMENDED_DURATION_MIN_SEC,
-} from '@/lib/capture-zone';
+// Мёртвый код: чеклист больше не рисуется, пороги зоны живут в capture-zone.
+// import {
+//   getPathLimitStatus,
+//   getSpanLimitStatus,
+//   getYawLimitStatus,
+//   MIN_ORBIT_PATH_M,
+//   MIN_YAW_COVERAGE_DEG,
+//   RECOMMENDED_DURATION_MAX_SEC,
+//   RECOMMENDED_DURATION_MIN_SEC,
+// } from '@/lib/capture-zone';
 
 export type WizardStepId = 'find-zone' | 'ready-to-record' | 'recording' | 'review';
 
@@ -26,12 +27,12 @@ export const WIZARD_STEPS: WizardStepDefinition[] = [
   { id: 'review', label: t('wizard.steps.review') },
 ];
 
-export interface ChecklistItem {
-  id: string;
-  label: string;
-  done: boolean;
-  hint?: string;
-}
+// export interface ChecklistItem {
+//   id: string;
+//   label: string;
+//   done: boolean;
+//   hint?: string;
+// }
 
 export function getActiveWizardStep(
   status: CaptureStatusEvent,
@@ -87,86 +88,87 @@ export function getStepHint(stepId: WizardStepId, status: CaptureStatusEvent): s
   }
 }
 
-export function getRecordingChecklist(status: CaptureStatusEvent): ChecklistItem[] {
-  const zone = status.zone;
-  const durationOk =
-    status.durationSec >= RECOMMENDED_DURATION_MIN_SEC &&
-    status.durationSec <= RECOMMENDED_DURATION_MAX_SEC;
-  const durationStarted = status.durationSec >= 5;
-
-  if (!zone) {
-    return [
-      {
-        id: 'duration',
-        label: t('wizard.checklist.duration', {
-          min: RECOMMENDED_DURATION_MIN_SEC,
-          max: RECOMMENDED_DURATION_MAX_SEC,
-        }),
-        done: durationOk,
-        hint: `${status.durationSec.toFixed(0)} ${t('common.sec')}`,
-      },
-      {
-        id: 'orbit',
-        label: t('wizard.checklist.orbit'),
-        done: false,
-        hint: t('wizard.checklist.orbitHint'),
-      },
-      {
-        id: 'angles',
-        label: t('wizard.checklist.angles'),
-        done: false,
-        hint: t('wizard.checklist.anglesNeed', { deg: MIN_YAW_COVERAGE_DEG }),
-      },
-    ];
-  }
-
-  const pathOk = getPathLimitStatus(zone.pathLengthM) === 'ok';
-  const yawOk = getYawLimitStatus(zone.yawCoverageDeg) === 'ok';
-  const spanOk = getSpanLimitStatus(zone.maxHorizontalSpanM) !== 'over';
-
-  return [
-    {
-      id: 'duration',
-      label: t('wizard.checklist.duration', {
-        min: RECOMMENDED_DURATION_MIN_SEC,
-        max: RECOMMENDED_DURATION_MAX_SEC,
-      }),
-      done: durationOk,
-      hint: `${status.durationSec.toFixed(0)} ${t('common.sec')}`,
-    },
-    {
-      id: 'orbit',
-      label: t('wizard.checklist.orbit'),
-      done: pathOk,
-      hint: pathOk
-        ? t('wizard.checklist.orbitGreat', { m: zone.pathLengthM.toFixed(1) })
-        : t('wizard.checklist.orbitProgress', {
-            current: zone.pathLengthM.toFixed(1),
-            target: MIN_ORBIT_PATH_M.toFixed(1),
-          }),
-    },
-    {
-      id: 'angles',
-      label: t('wizard.checklist.angles'),
-      done: yawOk,
-      hint: yawOk
-        ? t('wizard.checklist.anglesGreat', { deg: Math.round(zone.yawCoverageDeg) })
-        : t('wizard.checklist.anglesProgress', {
-            current: Math.round(zone.yawCoverageDeg),
-            target: MIN_YAW_COVERAGE_DEG,
-          }),
-    },
-    {
-      id: 'zone-size',
-      label: t('wizard.checklist.zoneSize'),
-      done: spanOk && durationStarted,
-      hint: spanOk
-        ? t('wizard.checklist.zoneSpan', { m: zone.maxHorizontalSpanM.toFixed(1) })
-        : t('wizard.checklist.zoneTooWide', { m: zone.maxHorizontalSpanM.toFixed(1) }),
-    },
-  ];
-}
-
+// Мёртвый код: чеклист на камере больше не показывается.
+// export function getRecordingChecklist(status: CaptureStatusEvent): ChecklistItem[] {
+//   const zone = status.zone;
+//   const durationOk =
+//     status.durationSec >= RECOMMENDED_DURATION_MIN_SEC &&
+//     status.durationSec <= RECOMMENDED_DURATION_MAX_SEC;
+//   const durationStarted = status.durationSec >= 5;
+//
+//   if (!zone) {
+//     return [
+//       {
+//         id: 'duration',
+//         label: t('wizard.checklist.duration', {
+//           min: RECOMMENDED_DURATION_MIN_SEC,
+//           max: RECOMMENDED_DURATION_MAX_SEC,
+//         }),
+//         done: durationOk,
+//         hint: `${status.durationSec.toFixed(0)} ${t('common.sec')}`,
+//       },
+//       {
+//         id: 'orbit',
+//         label: t('wizard.checklist.orbit'),
+//         done: false,
+//         hint: t('wizard.checklist.orbitHint'),
+//       },
+//       {
+//         id: 'angles',
+//         label: t('wizard.checklist.angles'),
+//         done: false,
+//         hint: t('wizard.checklist.anglesNeed', { deg: MIN_YAW_COVERAGE_DEG }),
+//       },
+//     ];
+//   }
+//
+//   const pathOk = getPathLimitStatus(zone.pathLengthM) === 'ok';
+//   const yawOk = getYawLimitStatus(zone.yawCoverageDeg) === 'ok';
+//   const spanOk = getSpanLimitStatus(zone.maxHorizontalSpanM) !== 'over';
+//
+//   return [
+//     {
+//       id: 'duration',
+//       label: t('wizard.checklist.duration', {
+//         min: RECOMMENDED_DURATION_MIN_SEC,
+//         max: RECOMMENDED_DURATION_MAX_SEC,
+//       }),
+//       done: durationOk,
+//       hint: `${status.durationSec.toFixed(0)} ${t('common.sec')}`,
+//     },
+//     {
+//       id: 'orbit',
+//       label: t('wizard.checklist.orbit'),
+//       done: pathOk,
+//       hint: pathOk
+//         ? t('wizard.checklist.orbitGreat', { m: zone.pathLengthM.toFixed(1) })
+//         : t('wizard.checklist.orbitProgress', {
+//             current: zone.pathLengthM.toFixed(1),
+//             target: MIN_ORBIT_PATH_M.toFixed(1),
+//           }),
+//     },
+//     {
+//       id: 'angles',
+//       label: t('wizard.checklist.angles'),
+//       done: yawOk,
+//       hint: yawOk
+//         ? t('wizard.checklist.anglesGreat', { deg: Math.round(zone.yawCoverageDeg) })
+//         : t('wizard.checklist.anglesProgress', {
+//             current: Math.round(zone.yawCoverageDeg),
+//             target: MIN_YAW_COVERAGE_DEG,
+//           }),
+//     },
+//     {
+//       id: 'zone-size',
+//       label: t('wizard.checklist.zoneSize'),
+//       done: spanOk && durationStarted,
+//       hint: spanOk
+//         ? t('wizard.checklist.zoneSpan', { m: zone.maxHorizontalSpanM.toFixed(1) })
+//         : t('wizard.checklist.zoneTooWide', { m: zone.maxHorizontalSpanM.toFixed(1) }),
+//     },
+//   ];
+// }
+//
 export function getTrackingStatusLabel(
   state: CaptureStatusEvent['trackingState'],
   reasonCode?: TrackingReasonCode,

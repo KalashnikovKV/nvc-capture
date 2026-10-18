@@ -1,3 +1,5 @@
+// Мёртвый код: файл никуда не импортируется. Оставлен комментарием, не удалён.
+/*
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Spacing, WizardColors } from '@/constants/theme';
@@ -86,3 +88,5 @@ const styles = StyleSheet.create({
     color: WizardColors.success,
   },
 });
+
+*/

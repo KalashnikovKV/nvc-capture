@@ -100,7 +100,7 @@ The phone must stay unlocked. Metro from step 4 has to be running so the app can
 
 ## Tests
 
-[![tests](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/test.yml/badge.svg)](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/test.yml)
+[![CI](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml/badge.svg)](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml)
 
 The suite guards the rules the phone owns: a take that is too short or too small is not a ready map, pose files must match schema 1.0.0 in Y-up meters, the zip refuses paths that leave the capture folder, camera permission failures stay on the permission screen, recording stops itself once at 30 seconds, and an uncaught render error can be retried.
 
@@ -120,13 +120,13 @@ npm run lint
 
 `npm test` collects coverage and fails when statement, branch, function, or line coverage of `src/` drops below 70%.
 
-GitHub Actions runs on every push and pull request.
+GitHub Actions runs on every push and pull request. The run is one chain, and each box waits for the previous one:
 
-The `checks` job installs dependencies, runs lint and tests, then exports the iOS JavaScript bundle. Coverage is stored as `coverage`, the bundle as `ios-js-bundle`. A failed lint, test, or export stops this job.
+Lint → Test → Bundle → iOS → Publish
 
-The `ios` job starts after `checks`. It generates the native project, compiles `NVCCapture` for the iOS Simulator, and stores `NVCCapture.app` as `ios-simulator-app`. Signing is off, so this app runs in the simulator. A build for a physical iPhone needs an Apple distribution certificate, which is not stored in the repository.
+Lint checks the code. Test runs the suite and stores `coverage`. Bundle exports the iOS JavaScript bundle and stores `ios-js-bundle`. iOS generates the native project, compiles `NVCCapture` for the simulator, and stores `ios-simulator-app`. Publish downloads both artifacts and fails if either file is missing. A failed box stops the rest of the chain.
 
-ARKit on a LiDAR phone is not driven in CI. This repository has no job queue, so the run does not open a map or walk a collision mesh.
+The simulator app is unsigned. A build for a physical iPhone needs an Apple distribution certificate, which is not stored in the repository. ARKit on a LiDAR phone is not driven in CI. This repository has no job queue, so the run does not open a map or walk a collision mesh.
 
 ## Capture flow (80×80 cm map zone)
 

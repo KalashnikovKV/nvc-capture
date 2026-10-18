@@ -1,11 +1,16 @@
-name: ci
+name: CI
 
 on:
   push:
   pull_request:
 
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  checks:
+  lint:
+    name: Lint
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -17,18 +22,44 @@ jobs:
         run: npm ci
       - name: Lint
         run: npm run lint
+
+  test:
+    name: Test
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
       - name: Test
         run: npm test
-      - name: Build JavaScript bundle
-        run: npm run build
-        env:
-          EXPO_NO_TELEMETRY: "1"
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: coverage
           path: coverage/
+
+  bundle:
+    name: Bundle
+    needs: test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Build JavaScript bundle
+        run: npm run build
+        env:
+          EXPO_NO_TELEMETRY: "1"
       - name: Upload JavaScript bundle
         uses: actions/upload-artifact@v4
         with:
@@ -36,7 +67,8 @@ jobs:
           path: dist/
 
   ios:
-    needs: checks
+    name: iOS
+    needs: bundle
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -67,3 +99,26 @@ jobs:
         with:
           name: ios-simulator-app
           path: ios/build/Build/Products/Release-iphonesimulator/NVCCapture.app
+
+  publish:
+    name: Publish
+    needs: ios
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the JavaScript bundle
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-js-bundle
+          path: dist
+      - name: Download the iOS app
+        uses: actions/download-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: app
+      - name: Check both artifacts
+        run: |
+          find dist app \( -name metadata.json -o -name Info.plist \) > found.txt
+          grep -q metadata.json found.txt
+          grep -q Info.plist found.txt
+          echo "Published:"
+          cat found.txt

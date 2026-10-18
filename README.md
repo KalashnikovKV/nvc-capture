@@ -100,11 +100,27 @@ The phone must stay unlocked. Metro from step 4 has to be running so the app can
 
 ## Tests
 
+[![tests](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/test.yml/badge.svg)](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/test.yml)
+
+The suite guards the rules the phone owns: a take that is too short or too small is not a ready map, pose files must match schema 1.0.0 in Y-up meters, the zip refuses paths that leave the capture folder, camera permission failures stay on the permission screen, recording stops itself once at 30 seconds, and an uncaught render error can be retried.
+
+| Layer | What it drives | Tool |
+| --- | --- | --- |
+| Unit | Preflight, zone limits, permissions, copy | Jest |
+| Property and contract | Any pose track stays finite; zone issues match the numeric limits; only schema 1.0.0 round-trips | fast-check |
+| Component | Scan screen, result sheet, maps list, error boundary | React Native Testing Library |
+| Integration | Stop, real preflight, capture index, list | Jest, in-memory filesystem |
+| Journey | Record, auto-stop at 30 s, ready sheet; short take asks for a reshoot | Same UI and hooks, native AR replaced by a test double |
+| Speed | A 4000-frame track is scored in under a second | Jest |
+
 ```bash
 npm test
+npm run lint
 ```
 
-Jest fails the run when statement, branch, function, or line coverage of `src/` drops below 70%. The same command runs in GitHub Actions on every push and pull request. UI checks use React Native Testing Library. The ARKit session is not driven from CI; that path stays on a development build.
+`npm test` collects coverage and fails when statement, branch, function, or line coverage of `src/` drops below 70%. GitHub Actions runs lint and that command on every push and pull request, then uploads the `coverage/` report.
+
+ARKit is not driven in CI. A LiDAR session needs a development build on a phone. This repository has no job queue, so CI does not open a map or walk a collision mesh. When the phone posts a bundle to a server, add a contract test for that request.
 
 ## Capture flow (80×80 cm map zone)
 

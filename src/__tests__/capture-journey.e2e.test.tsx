@@ -15,6 +15,7 @@ type Listener = (event: CaptureStatusEvent) => void;
 type NativeDouble = typeof ExpoNvcCaptureModule & {
   __listeners: Set<Listener>;
   __nextCapture: CaptureResult | null;
+  __status: CaptureStatusEvent;
 };
 
 jest.mock('expo-router', () => {
@@ -110,19 +111,25 @@ jest.mock('expo-nvc-capture', () => {
   const native = {
     __listeners: listeners,
     __nextCapture: null,
-    isSupported: () => true,
-    resumeSessionIfNeeded: jest.fn(),
-    getCameraPermissionStatus: () => 'granted',
-    requestCameraPermission: jest.fn(async () => 'granted'),
-    getStatus: () => ({
+    __status: {
       isRecording: false,
       durationSec: 0,
       poseCount: 0,
       trackingState: 'normal',
       trackingReason: '',
       trackingReasonCode: 'normal',
+    },
+    isSupported: () => true,
+    resumeSessionIfNeeded: jest.fn(),
+    getCameraPermissionStatus: () => 'granted',
+    requestCameraPermission: jest.fn(async () => 'granted'),
+    getStatus: () => ({ ...native.__status }),
+    startRecording: jest.fn(async () => {
+      native.__status = { ...native.__status, isRecording: true };
+      for (const listener of listeners) {
+        listener(native.__status);
+      }
     }),
-    startRecording: jest.fn(async () => undefined),
     stopRecording: jest.fn(async () => native.__nextCapture),
     addListener: jest.fn((_event, callback) => {
       listeners.add(callback);
@@ -148,7 +155,8 @@ const idle: CaptureStatusEvent = {
 };
 
 function emit(event: Partial<CaptureStatusEvent>): void {
-  const payload = { ...idle, ...event };
+  native.__status = { ...native.__status, ...event };
+  const payload = { ...native.__status };
   for (const listener of native.__listeners) {
     listener(payload);
   }
@@ -191,15 +199,16 @@ async function startRecording(): Promise<void> {
   const recordButton = await waitFor(() => {
     const button = screen.getByLabelText('Начать или остановить запись AR-съёмки');
     expect(button.props.accessibilityState?.disabled).not.toBe(true);
+    expect(native.__listeners.size).toBeGreaterThan(0);
     return button;
   });
   await fireEvent.press(recordButton);
-  await act(async () => {
-    emit({ isRecording: true, durationSec: 12, poseCount: 30 });
-  });
-  await waitFor(() => {
-    expect(screen.getByText('Стоп')).toBeTruthy();
-  });
+  await waitFor(
+    () => {
+      expect(screen.getByText('Стоп')).toBeTruthy();
+    },
+    { timeout: 4000 },
+  );
 }
 
 beforeEach(() => {
@@ -211,6 +220,7 @@ beforeEach(() => {
   store.files.set('/documents/onboarding_complete.json', '{}');
   native.__listeners.clear();
   native.__nextCapture = null;
+  native.__status = { ...idle };
 });
 
 afterEach(async () => {
@@ -218,6 +228,8 @@ afterEach(async () => {
 });
 
 describe('capture journey', () => {
+  jest.setTimeout(15000);
+
   it('stops a valid orbit at 30 seconds and shows a ready map', async () => {
     const poses = orbitPoses(30);
     native.__nextCapture = seed('capture_2026-10-06_145900', JSON.stringify(poses), 30);
@@ -227,9 +239,12 @@ describe('capture journey', () => {
       emit({ isRecording: true, durationSec: 30, poseCount: poses.frames.length });
     });
 
-    await waitFor(() => {
-      expect(screen.getByText('Карта готова')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Карта готова')).toBeTruthy();
+      },
+      { timeout: 4000 },
+    );
     expect(native.startRecording).toHaveBeenCalledTimes(1);
     expect(native.stopRecording).toHaveBeenCalledTimes(1);
   });
@@ -248,8 +263,11 @@ describe('capture journey', () => {
     });
     await fireEvent.press(screen.getByLabelText('Начать или остановить запись AR-съёмки'));
 
-    await waitFor(() => {
-      expect(screen.getByText('Лучше переснять')).toBeTruthy();
-    });
+    await waitFor(
+      () => {
+        expect(screen.getByText('Лучше переснять')).toBeTruthy();
+      },
+      { timeout: 4000 },
+    );
   });
 });

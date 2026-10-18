@@ -1,11 +1,11 @@
-name: tests
+name: ci
 
 on:
   push:
   pull_request:
 
 jobs:
-  test:
+  checks:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -13,11 +13,57 @@ jobs:
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run lint
-      - run: npm test
-      - uses: actions/upload-artifact@v4
+      - name: Install dependencies
+        run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Test
+        run: npm test
+      - name: Build JavaScript bundle
+        run: npm run build
+        env:
+          EXPO_NO_TELEMETRY: "1"
+      - name: Upload coverage
         if: always()
+        uses: actions/upload-artifact@v4
         with:
           name: coverage
           path: coverage/
+      - name: Upload JavaScript bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-js-bundle
+          path: dist/
+
+  ios:
+    needs: checks
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Generate the iOS project
+        run: npx expo prebuild --platform ios --non-interactive
+        env:
+          EXPO_NO_TELEMETRY: "1"
+          LANG: en_US.UTF-8
+      - name: Compile the iOS app
+        run: >
+          xcodebuild
+          -workspace ios/NVCCapture.xcworkspace
+          -scheme NVCCapture
+          -configuration Release
+          -sdk iphonesimulator
+          -destination "generic/platform=iOS Simulator"
+          CODE_SIGNING_ALLOWED=NO
+          COMPILER_INDEX_STORE_ENABLE=NO
+          -derivedDataPath ios/build
+      - name: Upload the iOS app
+        uses: actions/upload-artifact@v4
+        with:
+          name: ios-simulator-app
+          path: ios/build/Build/Products/Release-iphonesimulator/NVCCapture.app

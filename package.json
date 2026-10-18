@@ -51,6 +51,7 @@
     "android": "expo run:android",
     "web": "expo start --web",
     "lint": "expo lint",
+    "build": "expo export --platform ios --output-dir dist",
     "test": "jest --coverage --watchman=false"
   },
   "private": true

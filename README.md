@@ -118,9 +118,15 @@ npm test
 npm run lint
 ```
 
-`npm test` collects coverage and fails when statement, branch, function, or line coverage of `src/` drops below 70%. GitHub Actions runs lint and that command on every push and pull request, then uploads the `coverage/` report.
+`npm test` collects coverage and fails when statement, branch, function, or line coverage of `src/` drops below 70%.
 
-ARKit is not driven in CI. A LiDAR session needs a development build on a phone. This repository has no job queue, so CI does not open a map or walk a collision mesh. When the phone posts a bundle to a server, add a contract test for that request.
+GitHub Actions runs on every push and pull request.
+
+The `checks` job installs dependencies, runs lint and tests, then exports the iOS JavaScript bundle. Coverage is stored as `coverage`, the bundle as `ios-js-bundle`. A failed lint, test, or export stops this job.
+
+The `ios` job starts after `checks`. It generates the native project, compiles `NVCCapture` for the iOS Simulator, and stores `NVCCapture.app` as `ios-simulator-app`. Signing is off, so this app runs in the simulator. A build for a physical iPhone needs an Apple distribution certificate, which is not stored in the repository.
+
+ARKit on a LiDAR phone is not driven in CI. This repository has no job queue, so the run does not open a map or walk a collision mesh.
 
 ## Capture flow (80×80 cm map zone)
 

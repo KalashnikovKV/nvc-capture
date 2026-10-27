@@ -12,6 +12,7 @@ export const ru = {
   tabs: {
     scan: 'Сканировать',
     captures: 'Мои карты',
+    settings: 'Настройки',
   },
   capture: {
     title: 'Сканирование',
@@ -154,6 +155,13 @@ export const ru = {
     slide3Title: 'Получите карту',
     slide3Body:
       'Приложение проверит качество съёмки. Готовый bundle можно отправить на Mac для построения 3D-карты.',
+  },
+  settings: {
+    title: 'Настройки',
+    mapSection: 'Карта',
+    safetySquare: 'Белый квадрат',
+    safetySquareHint: 'Страховка под картой, чтобы персонаж не проваливался в пустоту.',
+    safetySquareAccessibility: 'Белый квадрат под картой',
   },
   errorBoundary: {
     title: 'Что-то пошло не так',

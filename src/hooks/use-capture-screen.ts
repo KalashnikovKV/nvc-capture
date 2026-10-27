@@ -18,6 +18,7 @@ import { captureRepository, type SavedCapture } from '@/lib/capture-repository';
 import { getLiveCaptureWarning } from '@/lib/capture-hints';
 import { MAX_RECORDING_DURATION_SEC } from '@/lib/capture-zone';
 import { hasCompletedOnboarding } from '@/lib/onboarding';
+import { readSafetySquare } from '@/lib/safety-square';
 import type { PreflightResult } from '@/lib/preflight';
 import { openMapsInBrowser } from '@/lib/open-maps-browser';
 import { confirmAndShareCapture } from '@/lib/share-capture';
@@ -114,7 +115,7 @@ export function useCaptureScreen() {
 
     try {
       if (!status.isRecording) {
-        await startRecording();
+        await startRecording(await readSafetySquare());
         return;
       }
 

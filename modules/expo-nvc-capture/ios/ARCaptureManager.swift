@@ -124,6 +124,7 @@ final class ARCaptureManager: NSObject {
   private var shouldRunSession = false
 
   private(set) var isRecording = false
+  private var safetySquareEnabled = true
   private(set) var trackingState: String = "notAvailable"
   private(set) var trackingReason: String = ""
   private(set) var trackingReasonCode: String = "unavailable"
@@ -345,7 +346,7 @@ final class ARCaptureManager: NSObject {
     emitStatus(durationSec: 0)
   }
 
-  func startRecording() throws {
+  func startRecording(safetySquare: Bool = true) throws {
     guard sessionStarted else {
       throw ARCaptureError.exportFailed("Start AR session before recording.")
     }
@@ -368,6 +369,7 @@ final class ARCaptureManager: NSObject {
 
     zoneGuideLocked = true
     lockedZoneTransform = lockTransform
+    safetySquareEnabled = safetySquare
     zoneGuideNode?.simdTransform = lockTransform
     applyZoneGuideStyle(locked: true)
 
@@ -471,6 +473,7 @@ final class ARCaptureManager: NSObject {
       "video_height": videoHeight,
       "duration_sec": durationSec,
       "horizontal_fov_deg": intrinsics.horizontalFovDeg,
+      "safety_square": safetySquareEnabled,
       "camera_intrinsics": intrinsics.payload,
       "recorded_at": ISO8601DateFormatter().string(from: Date()),
     ]

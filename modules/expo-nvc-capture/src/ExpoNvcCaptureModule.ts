@@ -13,7 +13,7 @@ declare class ExpoNvcCaptureModule extends NativeModule<ExpoNvcCaptureModuleEven
   startSession(): Promise<void>;
   stopSession(): Promise<void>;
   resumeSessionIfNeeded(): void;
-  startRecording(): Promise<void>;
+  startRecording(safetySquare?: boolean): Promise<void>;
   stopRecording(): Promise<CaptureResult>;
   getStatus(): CaptureStatusEvent;
 }

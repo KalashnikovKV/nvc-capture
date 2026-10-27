@@ -38,6 +38,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
 
   private var session: Session? = null
   private var isRecording = false
+  private var safetySquareEnabled = true
   private var recordingStartTimestampNs: Long = 0
   private val poseSamples = mutableListOf<PoseSample>()
   private var lastPoseTimestamp = -1.0
@@ -122,7 +123,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
     }
   }
 
-  fun startRecording() {
+  fun startRecording(safetySquare: Boolean = true) {
     if (!isSupported()) {
       throw IllegalStateException("ARCore is not supported on this device.")
     }
@@ -144,6 +145,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
     cameraIntrinsics = null
     recordingStartTimestampNs = 0
     isRecording = true
+    safetySquareEnabled = safetySquare
     releaseEncoder()
     emitStatus(0.0)
   }
@@ -508,6 +510,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       .put("video_height", videoHeight)
       .put("duration_sec", durationSec)
       .put("horizontal_fov_deg", horizontalFovDeg)
+      .put("safety_square", safetySquareEnabled)
       .put("depth", JSONObject().put("available", false))
       .put("recorded_at", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).format(Date()))
 

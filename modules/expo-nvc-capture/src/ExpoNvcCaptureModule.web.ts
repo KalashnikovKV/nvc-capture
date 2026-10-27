@@ -11,7 +11,7 @@ const ExpoNvcCaptureModule = {
   startSession: async () => unsupported(),
   stopSession: async () => undefined,
   resumeSessionIfNeeded: () => undefined,
-  startRecording: async () => unsupported(),
+  startRecording: async (_safetySquare?: boolean) => unsupported(),
   stopRecording: async (): Promise<CaptureResult> => unsupported(),
   getStatus: (): CaptureStatusEvent => ({
     isRecording: false,

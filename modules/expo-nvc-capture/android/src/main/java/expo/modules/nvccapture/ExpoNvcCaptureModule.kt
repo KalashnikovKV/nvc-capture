@@ -65,8 +65,8 @@ class ExpoNvcCaptureModule : Module() {
       captureManager.resumeSessionIfNeeded()
     }
 
-    AsyncFunction("startRecording") {
-      captureManager.startRecording()
+    AsyncFunction("startRecording") { safetySquare: Boolean ->
+      captureManager.startRecording(safetySquare)
     }
 
     AsyncFunction("stopRecording") {

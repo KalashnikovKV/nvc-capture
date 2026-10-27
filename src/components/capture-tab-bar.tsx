@@ -52,6 +52,9 @@ export default function CaptureTabBar() {
           <TabTrigger name="captures" href="/captures" asChild>
             <TabButton>{t('tabs.captures')}</TabButton>
           </TabTrigger>
+          <TabTrigger name="settings" href="/settings" asChild>
+            <TabButton>{t('tabs.settings')}</TabButton>
+          </TabTrigger>
         </CaptureTabList>
       </TabList>
     </Tabs>

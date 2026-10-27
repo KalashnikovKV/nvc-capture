@@ -5,6 +5,7 @@ describe('phone screen copy', () => {
     expect(t('capture.title')).toBe('Сканирование');
     expect(t('tabs.scan')).toBe('Сканировать');
     expect(t('tabs.captures')).toBe('Мои карты');
+    expect(t('tabs.settings')).toBe('Настройки');
     expect(t('captures.emptyTitle')).toBe('Пока нет карт');
     expect(t('captures.emptyHint')).toBe(
       'Перейдите на вкладку «Сканировать», снимите участок и вернитесь сюда.',

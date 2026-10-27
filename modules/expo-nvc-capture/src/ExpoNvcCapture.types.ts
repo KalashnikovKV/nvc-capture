@@ -95,6 +95,7 @@ export interface CaptureMetadata {
   floor_plane?: FloorPlane;
   depth?: DepthMetadata;
   zone_anchor?: ZoneAnchorMetadata;
+  safety_square?: boolean;
   recorded_at: string;
 }
 

@@ -68,9 +68,9 @@ export function useCaptureSession(options: UseCaptureSessionOptions = {}) {
     };
   }, [enabled, isSupported]);
 
-  const startRecording = async () => {
+  const startRecording = async (safetySquare = true) => {
     setError(null);
-    await ExpoNvcCaptureModule.startRecording();
+    await ExpoNvcCaptureModule.startRecording(safetySquare);
   };
 
   const stopRecording = async (): Promise<CaptureResult> => {

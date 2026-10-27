@@ -43,8 +43,8 @@ public class ExpoNvcCaptureModule: Module {
       ARCaptureManager.shared.resumeSessionIfNeeded()
     }
 
-    AsyncFunction("startRecording") {
-      try ARCaptureManager.shared.startRecording()
+    AsyncFunction("startRecording") { (safetySquare: Bool) in
+      try ARCaptureManager.shared.startRecording(safetySquare: safetySquare)
     }
 
     AsyncFunction("stopRecording") { () -> [String: Any] in

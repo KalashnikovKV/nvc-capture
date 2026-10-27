@@ -63,6 +63,11 @@ jest.mock('@/lib/onboarding', () => ({
   hasCompletedOnboarding: jest.fn(async () => true),
 }));
 
+jest.mock('@/lib/safety-square', () => ({
+  readSafetySquare: jest.fn(async () => true),
+  writeSafetySquare: jest.fn(async () => undefined),
+}));
+
 jest.mock('@/lib/capture-flow', () => ({
   finishCaptureRecording: jest.fn(),
 }));

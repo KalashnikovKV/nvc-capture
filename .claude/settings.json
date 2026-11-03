@@ -1,5 +1,25 @@
 {
   "enabledPlugins": {
     "expo@claude-plugins-official": true
+  },
+  "permissions": {
+    "deny": [
+      "Read(./node_modules/**)",
+      "Read(./coverage/**)",
+      "Read(./dist/**)",
+      "Read(./tmp/**)",
+      "Read(./.expo/**)",
+      "Read(./ios/Pods/**)",
+      "Read(./ios/build/**)",
+      "Read(./android/build/**)",
+      "Read(./android/app/build/**)",
+      "Read(./android/.gradle/**)",
+      "Read(./package-lock.json)"
+    ],
+    "allow": [
+      "Bash(npm run lint)",
+      "Bash(npm test)",
+      "Bash(npx tsc --noEmit)"
+    ]
   }
 }

@@ -216,9 +216,8 @@ nvc-capture/
 
 ## Related docs
 
-- [MOBILE_APP_REQUIREMENTS.md](../neuralVideoCartography/docs/MOBILE_APP_REQUIREMENTS.md)
 - [poses.schema.json](../neuralVideoCartography/schemas/poses.schema.json)
-- [metadata.schema.json](../neuralVideoCartography/schemas/metadata.schema.json)
+- [metadata.schema.json](../neuralVideoCartography/src/nvc/schemas/metadata.schema.json)
 
 ## Scope limits
 

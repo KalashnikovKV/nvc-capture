@@ -33,10 +33,7 @@ public final class ExpoNvcCaptureView: ExpoView, ARSCNViewDelegate {
     }
   }
 
-  public func session(_ session: ARSession, didUpdate frame: ARFrame) {
-    ARCaptureManager.shared.processFrame(frame)
-  }
-
+  // SceneKit calls this on its render thread once per drawn frame; it is the only frame source.
   public func renderer(_ renderer: SCNSceneRenderer, updateAtTime time: TimeInterval) {
     guard let frame = sceneView.session.currentFrame else {
       return

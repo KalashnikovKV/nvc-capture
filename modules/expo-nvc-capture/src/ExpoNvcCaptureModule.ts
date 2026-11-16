@@ -10,12 +10,15 @@ declare class ExpoNvcCaptureModule extends NativeModule<ExpoNvcCaptureModuleEven
   isSupported(): boolean;
   getCameraPermissionStatus?(): string;
   requestCameraPermission?(): Promise<string>;
-  startSession(): Promise<void>;
-  stopSession(): Promise<void>;
   resumeSessionIfNeeded(): void;
   startRecording(safetySquare?: boolean): Promise<void>;
   stopRecording(): Promise<CaptureResult>;
   getStatus(): CaptureStatusEvent;
+  /**
+   * Pack the listed files of a capture folder (paths relative to it) into a zip at zipUri,
+   * streamed from disk. Listed files that do not exist are left out. iOS only.
+   */
+  writeCaptureZip(captureDirectory: string, files: string[], zipUri: string): Promise<void>;
 }
 
 export default requireNativeModule<ExpoNvcCaptureModule>('ExpoNvcCapture');

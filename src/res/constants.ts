@@ -1,0 +1,52 @@
+// ------------------------------------------------------------------------------ layout
+
+export const Spacing = {
+  one: 4,
+  two: 8,
+  three: 16,
+  four: 24,
+  five: 32,
+} as const;
+
+/** Height of the tab bar pill itself, without the home-indicator inset. */
+export const CAPTURE_TAB_BAR_BODY = 64;
+
+// ------------------------------------------------------------------------------ capture zone
+
+// Keep in sync with the native CaptureZoneAnalyzer:
+// modules/expo-nvc-capture/ios/ARCaptureManager.swift and android/.../CaptureZoneAnalyzer.kt
+export const MAP_ZONE_MAX_M = 0.8;
+export const MAP_ZONE_SOFT_MAX_M = 0.92;
+export const MAP_ZONE_LABEL = '80×80 cm';
+
+export const MIN_ORBIT_PATH_M = 0.28;
+export const MIN_YAW_COVERAGE_DEG = 90;
+
+export const RECOMMENDED_DURATION_MIN_SEC = 10;
+export const RECOMMENDED_DURATION_MAX_SEC = 30;
+export const MAX_RECORDING_DURATION_SEC = RECOMMENDED_DURATION_MAX_SEC;
+
+// ------------------------------------------------------------------------------ pairing
+
+// What the computer's sign-in page shows: a QR code with nvcmaps://pair?s=<secret> and an
+// 8-character code from these letters and digits (no 0, O, 1, I), shown as KQ7P-4XHM.
+export const PAIRING_CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+export const PAIRING_CODE_LENGTH = 8;
+export const PAIRING_QR_PATTERN = /^nvcmaps:\/\/pair\?s=[A-Za-z0-9_-]{32,64}$/;
+
+/** After a failed check, the camera ignores the same QR code for this long. */
+export const RESCAN_PAUSE_MS = 3000;
+
+// ------------------------------------------------------------------------------ service
+
+/** Keychain item that holds the device key (this device only). */
+export const DEVICE_KEY_ITEM = 'nvc.device-key';
+
+/** A JSON call that takes longer is treated as a hung service. */
+export const REQUEST_TIMEOUT_MS = 15_000;
+
+/** While a map is queued or building, My maps asks the service again this often. */
+export const JOB_POLL_MS = 5000;
+
+/** "Updated 20 s ago" is redrawn this often. */
+export const AGO_TICK_MS = 10_000;

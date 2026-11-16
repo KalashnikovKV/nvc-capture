@@ -31,14 +31,6 @@ public class ExpoNvcCaptureModule: Module {
       }
     }
 
-    AsyncFunction("startSession") {
-      try ARCaptureManager.shared.requestSessionStart()
-    }
-
-    AsyncFunction("stopSession") {
-      ARCaptureManager.shared.stopSession()
-    }
-
     Function("resumeSessionIfNeeded") {
       ARCaptureManager.shared.resumeSessionIfNeeded()
     }
@@ -54,5 +46,14 @@ public class ExpoNvcCaptureModule: Module {
     Function("getStatus") { () -> [String: Any] in
       return ARCaptureManager.shared.currentStatus()
     }
+
+    // Packing a capture takes a moment: off the module queue, so recording calls stay quick.
+    AsyncFunction("writeCaptureZip") { (captureDirectory: String, files: [String], zipUri: String) in
+      try CaptureZipWriter.write(
+        files: files,
+        from: CaptureZipWriter.url(from: captureDirectory),
+        to: CaptureZipWriter.url(from: zipUri)
+      )
+    }.runOnQueue(DispatchQueue.global(qos: .utility))
   }
 }

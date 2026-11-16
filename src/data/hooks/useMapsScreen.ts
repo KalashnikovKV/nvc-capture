@@ -1,0 +1,90 @@
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useCallback, useState } from 'react';
+import { Alert } from 'react-native';
+
+import {
+  buildMap,
+  cancelBuild,
+  captureRepository,
+  confirmAndShareCapture,
+  getCaptureStatus,
+  hasActiveJobs,
+  refreshJobs,
+  useMapBuilds,
+  type SavedCapture,
+} from '@/data';
+import { ScreenName, type AppNavigationProp } from '@/navigation/types';
+import { AGO_TICK_MS, JOB_POLL_MS, t } from '@/res';
+import { errorMessage } from '@/utils';
+
+import type { MapsScreenState } from './types';
+import { useInterval } from './useInterval';
+
+export function useMapsScreen(): MapsScreenState {
+  const navigation = useNavigation<AppNavigationProp>();
+  const builds = useMapBuilds();
+  const [captures, setCaptures] = useState<SavedCapture[]>([]);
+  const [isRefreshing, setIsRefreshing] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+
+  const loadCaptures = useCallback(async () => {
+    const saved = await captureRepository.listCaptures();
+    setCaptures(saved.filter((capture) => capture.preflightOk));
+  }, []);
+
+  /** Pull to refresh: the captures on the phone and their builds on the service. */
+  const refresh = useCallback(async () => {
+    setIsRefreshing(true);
+    try {
+      await Promise.all([loadCaptures(), refreshJobs()]);
+    } finally {
+      setIsRefreshing(false);
+      setNow(Date.now());
+    }
+  }, [loadCaptures]);
+
+  useFocusEffect(
+    useCallback(() => {
+      setIsFocused(true);
+      void loadCaptures();
+      void refreshJobs();
+      return () => setIsFocused(false);
+    }, [loadCaptures]),
+  );
+
+  // While a map is queued or building, ask the service again; "Updated 20 s ago" keeps counting.
+  useInterval(() => void refreshJobs(), JOB_POLL_MS, isFocused && hasActiveJobs(captures, builds));
+  useInterval(() => setNow(Date.now()), AGO_TICK_MS, isFocused);
+
+  const handleDelete = useCallback(
+    (capture: SavedCapture) => {
+      void captureRepository
+        .deleteCapture(capture.captureId)
+        .then(loadCaptures)
+        .catch((deleteError: unknown) => {
+          Alert.alert(t('common.error'), errorMessage(deleteError, t('maps.deleteFailed')));
+        });
+    },
+    [loadCaptures],
+  );
+
+  return {
+    captures,
+    statuses: Object.fromEntries(
+      captures.map((capture) => [capture.captureId, getCaptureStatus(capture, builds)]),
+    ),
+    syncedAt: builds.syncedAt,
+    syncError: builds.syncError,
+    now,
+    isRefreshing,
+    refresh,
+    openConnect: () => navigation.navigate(ScreenName.Connect),
+    handleBuild: (capture) => void buildMap(capture),
+    handleCancelSending: (capture) => cancelBuild(capture.captureId),
+    handleShare: (capture) =>
+      confirmAndShareCapture(capture, (entry) => captureRepository.shareCaptureBundle(entry)),
+    handleDelete,
+    handleScan: () => navigation.navigate(ScreenName.Scan),
+  };
+}

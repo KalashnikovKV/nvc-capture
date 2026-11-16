@@ -28,6 +28,22 @@ struct PoseSample {
   let transform: [[Double]]
 }
 
+/// A take as stopRecording hands it over to be saved, read under the capture lock.
+private struct RecordedTake {
+  let captureId: String
+  let directory: URL
+  let videoURL: URL
+  let writer: AVAssetWriter?
+  let videoInput: AVAssetWriterInput?
+  let poses: [PoseSample]
+}
+
+private enum FrameOutcome {
+  case notRecording
+  case skipped
+  case recorded(timestampSec: Double)
+}
+
 private struct CaptureZoneMetrics {
   let pathLengthM: Double
   let horizontalSpanXM: Double
@@ -37,7 +53,7 @@ private struct CaptureZoneMetrics {
 }
 
 private enum CaptureZoneAnalyzer {
-  // Keep in sync with src/lib/capture-zone-constants.ts
+  // Keep in sync with MAP_ZONE_MAX_M in src/res/constants.ts
   static let mapZoneMaxM: Float = 0.8
 
   static func analyze(from samples: [PoseSample]) -> CaptureZoneMetrics {
@@ -121,7 +137,12 @@ final class ARCaptureManager: NSObject {
 
   private weak var renderingView: ARSCNView?
   private var currentConfiguration: ARWorldTrackingConfiguration?
-  private var shouldRunSession = false
+
+  // Frames arrive on the SceneKit render thread, startRecording and stopRecording run on the module
+  // queue and getStatus on the JS thread. The take (isRecording, poses, video writer, depth), the
+  // tracking state and the floor tracker are read and changed under this lock. Nothing inside it
+  // calls SceneKit or the ARKit view, so it never waits for the render thread.
+  private let captureLock = NSLock()
 
   private(set) var isRecording = false
   private var safetySquareEnabled = true
@@ -132,7 +153,6 @@ final class ARCaptureManager: NSObject {
   private var recordingStartTimestamp: TimeInterval = 0
   private var poseSamples: [PoseSample] = []
   private var lastPoseTimestamp: Double = -1
-  private var lostTrackingSince: TimeInterval?
 
   private var assetWriter: AVAssetWriter?
   private var videoInput: AVAssetWriterInput?
@@ -157,6 +177,18 @@ final class ARCaptureManager: NSObject {
 
   private static let statusEmitInterval: TimeInterval = 0.1
   private static let zoneMetricsInterval: TimeInterval = 0.25
+  /// How long stopRecording waits for the video file to be finished.
+  private static let finishWritingTimeout: DispatchTimeInterval = .seconds(10)
+
+  /// capture_2026-11-16_143000 with Latin digits and the Gregorian calendar whatever the phone's
+  /// region settings are, so the id always matches CAPTURE_ID_PATTERN in the app.
+  private static let captureIdFormatter: DateFormatter = {
+    let formatter = DateFormatter()
+    formatter.locale = Locale(identifier: "en_US_POSIX")
+    formatter.calendar = Calendar(identifier: .gregorian)
+    formatter.dateFormat = "yyyy-MM-dd_HHmmss"
+    return formatter
+  }()
 
   private let depthRecorder = DepthRecorder()
   private let floorTracker = FloorPlaneTracker()
@@ -168,21 +200,19 @@ final class ARCaptureManager: NSObject {
     super.init()
   }
 
-  private var activeSession: ARSession? {
-    renderingView?.session
+  @discardableResult
+  private func withCaptureLock<T>(_ body: () throws -> T) rethrows -> T {
+    captureLock.lock()
+    defer { captureLock.unlock() }
+    return try body()
   }
 
-  func requestSessionStart() throws {
-    guard ARWorldTrackingConfiguration.isSupported else {
-      throw ARCaptureError.exportFailed("ARKit world tracking is not supported on this device.")
+  private func setTracking(state: String, reason: String, code: String) {
+    withCaptureLock {
+      trackingState = state
+      trackingReason = reason
+      trackingReasonCode = code
     }
-
-    shouldRunSession = true
-    trackingState = "limited"
-    trackingReason = "Starting camera"
-    trackingReasonCode = "starting"
-    emitStatus(durationSec: 0)
-    try startSessionOnMainThread(forceRestart: true)
   }
 
   func bindRenderingView(_ view: ARSCNView) {
@@ -199,7 +229,6 @@ final class ARCaptureManager: NSObject {
       applyZoneGuideStyle(locked: true)
     }
 
-    shouldRunSession = true
     try? startSessionOnMainThread(forceRestart: !sessionStarted)
   }
 
@@ -212,14 +241,12 @@ final class ARCaptureManager: NSObject {
     resetZoneGuideNode()
     view.session.pause()
     sessionStarted = false
-    trackingState = "notAvailable"
-    trackingReason = "Camera preview hidden"
-    trackingReasonCode = "preview_hidden"
+    setTracking(state: "notAvailable", reason: "Camera preview hidden", code: "preview_hidden")
     emitStatus(durationSec: 0)
   }
 
   func resumeSessionIfNeeded() {
-    guard shouldRunSession, renderingView != nil else {
+    guard renderingView != nil else {
       return
     }
 
@@ -231,9 +258,7 @@ final class ARCaptureManager: NSObject {
       return
     }
 
-    if shouldRunSession {
-      try? startSessionOnMainThread(forceRestart: !sessionStarted)
-    }
+    try? startSessionOnMainThread(forceRestart: !sessionStarted)
   }
 
   private func makeConfiguration() -> ARWorldTrackingConfiguration {
@@ -260,8 +285,7 @@ final class ARCaptureManager: NSObject {
     }
 
     guard let view = renderingView else {
-      trackingReason = "Waiting for camera preview"
-      trackingReasonCode = "waiting_preview"
+      setTracking(state: "notAvailable", reason: "Waiting for camera preview", code: "waiting_preview")
       emitStatus(durationSec: 0)
       return
     }
@@ -272,9 +296,7 @@ final class ARCaptureManager: NSObject {
       }
 
       if !granted {
-        self.trackingState = "notAvailable"
-        self.trackingReason = "Camera permission denied"
-        self.trackingReasonCode = "permission_denied"
+        self.setTracking(state: "notAvailable", reason: "Camera permission denied", code: "permission_denied")
         self.emitStatus(durationSec: 0)
         return
       }
@@ -286,16 +308,17 @@ final class ARCaptureManager: NSObject {
         ? [.resetTracking, .removeExistingAnchors]
         : []
 
-      if forceRestart && !zoneGuideLocked {
-        resetZoneGuideNode()
+      if forceRestart {
+        // Tracking restarts in a new world: a floor found before is in other coordinates.
+        self.withCaptureLock { self.floorTracker.reset() }
+        if !self.zoneGuideLocked {
+          self.resetZoneGuideNode()
+        }
       }
 
       view.session.run(configuration, options: options)
       self.sessionStarted = true
-      self.shouldRunSession = true
-      self.trackingState = "limited"
-      self.trackingReason = "Initializing tracking"
-      self.trackingReasonCode = "initializing"
+      self.setTracking(state: "limited", reason: "Initializing tracking", code: "initializing")
       self.emitStatus(durationSec: self.isRecording ? max(0, self.lastPoseTimestamp) : 0)
     }
   }
@@ -330,22 +353,6 @@ final class ARCaptureManager: NSObject {
     }
   }
 
-  func stopSession() {
-    if isRecording {
-      _ = try? stopRecording()
-    }
-
-    shouldRunSession = false
-    activeSession?.pause()
-    sessionStarted = false
-    depthRecorder.reset()
-    floorTracker.reset()
-    trackingState = "notAvailable"
-    trackingReason = "Session stopped"
-    trackingReasonCode = "session_stopped"
-    emitStatus(durationSec: 0)
-  }
-
   func startRecording(safetySquare: Bool = true) throws {
     guard sessionStarted else {
       throw ARCaptureError.exportFailed("Start AR session before recording.")
@@ -373,65 +380,97 @@ final class ARCaptureManager: NSObject {
     zoneGuideNode?.simdTransform = lockTransform
     applyZoneGuideStyle(locked: true)
 
-    let formatter = DateFormatter()
-    formatter.dateFormat = "yyyy-MM-dd_HHmmss"
-    captureId = "capture_\(formatter.string(from: Date()))"
-
+    let newCaptureId = "capture_\(Self.captureIdFormatter.string(from: Date()))"
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
     let directory = documents.appendingPathComponent("captures", isDirectory: true)
-      .appendingPathComponent(captureId, isDirectory: true)
-    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      .appendingPathComponent(newCaptureId, isDirectory: true)
 
-    captureDirectory = directory
-    outputURL = directory.appendingPathComponent("video.mp4")
-    poseSamples.removeAll(keepingCapacity: true)
-    lastPoseTimestamp = -1
-    lostTrackingSince = nil
-    cameraIntrinsics = nil
-    cachedZonePayload = nil
-    lastZoneMetricsUpdate = 0
-    try depthRecorder.begin(in: directory)
-
-    isRecording = true
-    recordingStartTimestamp = 0
-    assetWriter = nil
-    videoInput = nil
-    pixelBufferAdaptor = nil
+    do {
+      try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      try withCaptureLock {
+        try depthRecorder.begin(in: directory)
+        captureId = newCaptureId
+        captureDirectory = directory
+        outputURL = directory.appendingPathComponent("video.mp4")
+        poseSamples.removeAll(keepingCapacity: true)
+        lastPoseTimestamp = -1
+        recordingStartTimestamp = 0
+        cameraIntrinsics = nil
+        cachedZonePayload = nil
+        lastZoneMetricsUpdate = 0
+        assetWriter = nil
+        videoInput = nil
+        pixelBufferAdaptor = nil
+        isRecording = true
+      }
+    } catch {
+      try? FileManager.default.removeItem(at: directory)
+      unlockZoneGuide()
+      throw error
+    }
 
     emitStatus(durationSec: 0, force: true)
   }
 
   func stopRecording() throws -> [String: Any] {
-    guard isRecording else {
-      throw ARCaptureError.notRecording
-    }
-    guard let directory = captureDirectory, let videoURL = outputURL else {
-      throw ARCaptureError.exportFailed("Capture directory is missing.")
+    let take = try withCaptureLock { () throws -> RecordedTake in
+      guard isRecording else {
+        throw ARCaptureError.notRecording
+      }
+      isRecording = false
+      guard let captureDirectory, let outputURL else {
+        throw ARCaptureError.exportFailed("Capture directory is missing.")
+      }
+      return RecordedTake(
+        captureId: captureId,
+        directory: captureDirectory,
+        videoURL: outputURL,
+        writer: assetWriter,
+        videoInput: videoInput,
+        poses: poseSamples
+      )
     }
 
-    isRecording = false
+    // Whatever happens below, the next take starts with a free zone guide. The deferred call runs
+    // after saveTake, which still reads the locked zone for metadata.json.
+    defer { unlockZoneGuide() }
 
-    if let writer = assetWriter, writer.status == .writing {
-      videoInput?.markAsFinished()
+    do {
+      return try saveTake(take)
+    } catch {
+      // A take that cannot be saved leaves nothing behind on the phone.
+      withCaptureLock { depthRecorder.reset() }
+      try? FileManager.default.removeItem(at: take.directory)
+      throw error
+    }
+  }
+
+  /// Finishes the video, then writes poses.json, depth/index.json and metadata.json of a take.
+  /// A take shorter than the app's minimum is still saved: the app explains why it cannot make a
+  /// map and shows how to scan again.
+  private func saveTake(_ take: RecordedTake) throws -> [String: Any] {
+    guard take.poses.count >= 2 else {
+      if take.writer?.status == .writing {
+        take.writer?.cancelWriting()
+      }
+      throw ARCaptureError.exportFailed("Need at least 2 pose frames. Move slowly and retry.")
+    }
+
+    if let writer = take.writer, writer.status == .writing {
+      take.videoInput?.markAsFinished()
       let group = DispatchGroup()
       group.enter()
       writer.finishWriting {
         group.leave()
       }
-      _ = group.wait(timeout: .now() + 5)
+      _ = group.wait(timeout: .now() + Self.finishWritingTimeout)
+    }
+    guard take.writer?.status == .completed else {
+      throw ARCaptureError.exportFailed("The video could not be saved. Record the spot again.")
     }
 
-    if poseSamples.count < 2 {
-      depthRecorder.reset()
-      throw ARCaptureError.exportFailed("Need at least 2 pose frames. Move slowly and retry.")
-    }
-
-    let durationSec = poseSamples.last?.timestampSec ?? 0
-    if durationSec < 5 {
-      depthRecorder.reset()
-      throw ARCaptureError.exportFailed("Recording must be at least 5 seconds.")
-    }
-
+    let directory = take.directory
+    let durationSec = take.poses.last?.timestampSec ?? 0
     let posesPayload: [String: Any] = [
       "schema_version": "1.0.0",
       "coordinate_system": [
@@ -440,7 +479,7 @@ final class ARCaptureManager: NSObject {
         "convention": "camera_to_world",
       ],
       "source": "arkit",
-      "frames": poseSamples.map { sample in
+      "frames": take.poses.map { sample in
         [
           "timestamp_sec": sample.timestampSec,
           "transform": sample.transform,
@@ -461,7 +500,8 @@ final class ARCaptureManager: NSObject {
       width: videoWidth,
       height: videoHeight
     )
-    let videoFps = durationSec > 0 ? Double(poseSamples.count) / durationSec : 0
+    let videoFps = durationSec > 0 ? Double(take.poses.count) / durationSec : 0
+    let (floorPayload, floorDetected) = withCaptureLock { (floorTracker.payload, floorTracker.isDetected) }
 
     let metadataURL = directory.appendingPathComponent("metadata.json")
     var metadata: [String: Any] = [
@@ -478,7 +518,7 @@ final class ARCaptureManager: NSObject {
       "recorded_at": ISO8601DateFormatter().string(from: Date()),
     ]
 
-    if let floorPayload = floorTracker.payload {
+    if let floorPayload {
       metadata["floor_plane"] = floorPayload
     }
 
@@ -509,15 +549,15 @@ final class ARCaptureManager: NSObject {
     try metadataData.write(to: metadataURL)
 
     var result: [String: Any] = [
-      "captureId": captureId,
+      "captureId": take.captureId,
       "directory": directory.path,
-      "videoPath": videoURL.path,
+      "videoPath": take.videoURL.path,
       "posesPath": posesURL.path,
       "metadataPath": metadataURL.path,
       "durationSec": durationSec,
-      "poseCount": poseSamples.count,
+      "poseCount": take.poses.count,
       "depthFrameCount": depthSummary?.frameCount ?? 0,
-      "floorDetected": floorTracker.isDetected,
+      "floorDetected": floorDetected,
     ]
 
     if let depthSummary {
@@ -525,10 +565,13 @@ final class ARCaptureManager: NSObject {
     }
 
     emitStatus(durationSec: durationSec, force: true)
+    return result
+  }
+
+  private func unlockZoneGuide() {
     zoneGuideLocked = false
     lockedZoneTransform = nil
     applyZoneGuideStyle(locked: false)
-    return result
   }
 
   private var lastProcessedFrameTimestamp: TimeInterval = 0
@@ -542,101 +585,82 @@ final class ARCaptureManager: NSObject {
     updateTrackingState(frame.camera.trackingState)
     updateZoneGuide(from: frame, in: renderingView)
     updateDistanceFromZoneCenter(from: frame)
-    floorTracker.update(with: frame.anchors)
+    withCaptureLock { floorTracker.update(with: frame.anchors) }
 
-    guard isRecording else {
+    switch recordFrame(frame) {
+    case .notRecording:
       emitStatus(durationSec: 0)
-      return
+    case .recorded(let timestampSec):
+      emitStatus(durationSec: timestampSec)
+    case .skipped:
+      break
     }
-
-    if recordingStartTimestamp == 0 {
-      recordingStartTimestamp = frame.timestamp
-    }
-
-    let timestampSec = max(0, frame.timestamp - recordingStartTimestamp)
-    let transform = Self.transformToRowMajor(frame.camera.transform)
-
-    if lastPoseTimestamp >= 0 && timestampSec <= lastPoseTimestamp {
-      return
-    }
-
-    lastPoseTimestamp = timestampSec
-    poseSamples.append(PoseSample(timestampSec: timestampSec, transform: transform))
-
-    if cameraIntrinsics == nil {
-      cameraIntrinsics = CameraIntrinsics(camera: frame.camera)
-    }
-
-    do {
-      try appendVideoFrame(from: frame, timestampSec: timestampSec)
-    } catch {
-      NSLog("Failed to append AR video frame: \(error.localizedDescription)")
-    }
-
-    depthRecorder.record(frame: frame, timestampSec: timestampSec)
-
-    emitStatus(durationSec: timestampSec)
   }
 
-  private func refreshZoneMetricsIfNeeded(force: Bool = false) {
-    guard isRecording, poseSamples.count >= 2 else {
-      cachedZonePayload = nil
-      return
-    }
+  /// Adds the frame to the take: its pose, the video frame and, five times a second, depth.
+  private func recordFrame(_ frame: ARFrame) -> FrameOutcome {
+    withCaptureLock {
+      guard isRecording else {
+        return .notRecording
+      }
 
-    let now = CACurrentMediaTime()
-    guard force || now - lastZoneMetricsUpdate >= Self.zoneMetricsInterval else {
-      return
-    }
+      if recordingStartTimestamp == 0 {
+        recordingStartTimestamp = frame.timestamp
+      }
 
-    lastZoneMetricsUpdate = now
-    cachedZonePayload = CaptureZoneAnalyzer.payload(from: CaptureZoneAnalyzer.analyze(from: poseSamples))
+      let timestampSec = max(0, frame.timestamp - recordingStartTimestamp)
+      if lastPoseTimestamp >= 0 && timestampSec <= lastPoseTimestamp {
+        return .skipped
+      }
+
+      lastPoseTimestamp = timestampSec
+      poseSamples.append(
+        PoseSample(timestampSec: timestampSec, transform: Self.transformToRowMajor(frame.camera.transform))
+      )
+
+      if cameraIntrinsics == nil {
+        cameraIntrinsics = CameraIntrinsics(camera: frame.camera)
+      }
+
+      do {
+        try appendVideoFrame(from: frame, timestampSec: timestampSec)
+      } catch {
+        NSLog("Failed to append AR video frame: \(error.localizedDescription)")
+      }
+
+      depthRecorder.record(frame: frame, timestampSec: timestampSec)
+      return .recorded(timestampSec: timestampSec)
+    }
   }
 
   private func updateTrackingState(_ state: ARCamera.TrackingState) {
-    let previousKey = lastTrackingStateKey
+    let (name, reason, code) = Self.describe(state)
+    setTracking(state: name, reason: reason, code: code)
 
+    let key = "\(name)|\(reason)"
+    if key != lastTrackingStateKey {
+      lastTrackingStateKey = key
+      emitStatus(durationSec: isRecording ? max(0, lastPoseTimestamp) : 0, force: true)
+    }
+  }
+
+  /// The tracking state as the app reads it: state, a text for logs and a stable reason code.
+  private static func describe(_ state: ARCamera.TrackingState) -> (String, String, String) {
     switch state {
     case .normal:
-      trackingState = "normal"
-      trackingReason = ""
-      trackingReasonCode = ""
-      lostTrackingSince = nil
-    case .limited(let reason):
-      trackingState = "limited"
-      switch reason {
-      case .initializing:
-        trackingReason = "Initializing tracking"
-        trackingReasonCode = "initializing"
-      case .excessiveMotion:
-        trackingReason = "Move slower"
-        trackingReasonCode = "excessive_motion"
-      case .insufficientFeatures:
-        trackingReason = "Point camera at textured surfaces"
-        trackingReasonCode = "insufficient_features"
-      case .relocalizing:
-        trackingReason = "Relocalizing"
-        trackingReasonCode = "relocalizing"
-      @unknown default:
-        trackingReason = "Limited tracking"
-        trackingReasonCode = "limited_unknown"
-      }
-      if lostTrackingSince == nil {
-        lostTrackingSince = CACurrentMediaTime()
-      }
+      return ("normal", "", "")
+    case .limited(.initializing):
+      return ("limited", "Initializing tracking", "initializing")
+    case .limited(.excessiveMotion):
+      return ("limited", "Move slower", "excessive_motion")
+    case .limited(.insufficientFeatures):
+      return ("limited", "Point camera at textured surfaces", "insufficient_features")
+    case .limited(.relocalizing):
+      return ("limited", "Relocalizing", "relocalizing")
+    case .limited:
+      return ("limited", "Limited tracking", "limited_unknown")
     case .notAvailable:
-      trackingState = "notAvailable"
-      trackingReason = "Tracking unavailable"
-      trackingReasonCode = "unavailable"
-      if lostTrackingSince == nil {
-        lostTrackingSince = CACurrentMediaTime()
-      }
-    }
-
-    let nextKey = "\(trackingState)|\(trackingReason)"
-    if nextKey != previousKey {
-      lastTrackingStateKey = nextKey
-      emitStatus(durationSec: isRecording ? max(0, lastPoseTimestamp) : 0, force: true)
+      return ("notAvailable", "Tracking unavailable", "unavailable")
     }
   }
 
@@ -699,29 +723,41 @@ final class ARCaptureManager: NSObject {
     statusPayload(durationSec: isRecording ? max(0, lastPoseTimestamp) : 0)
   }
 
-  private func zonePayload() -> [String: Any]? {
-    refreshZoneMetricsIfNeeded()
-    return cachedZonePayload
+  /// The status fields kept under the capture lock, read in one go. The zone metrics of a take are
+  /// recomputed at most four times a second.
+  private func lockedStatusPayload() -> [String: Any] {
+    withCaptureLock {
+      var payload: [String: Any] = [
+        "isRecording": isRecording,
+        "poseCount": poseSamples.count,
+        "trackingState": trackingState,
+        "trackingReason": trackingReason,
+        "trackingReasonCode": trackingReasonCode,
+        "depthFrameCount": depthRecorder.frameCount,
+        "floorDetected": floorTracker.isDetected,
+      ]
+      if let floorY = floorTracker.floorPlane?.y {
+        payload["floorY"] = floorY
+      }
+
+      guard isRecording, poseSamples.count >= 2 else {
+        cachedZonePayload = nil
+        return payload
+      }
+      let now = CACurrentMediaTime()
+      if cachedZonePayload == nil || now - lastZoneMetricsUpdate >= Self.zoneMetricsInterval {
+        lastZoneMetricsUpdate = now
+        cachedZonePayload = CaptureZoneAnalyzer.payload(from: CaptureZoneAnalyzer.analyze(from: poseSamples))
+      }
+      payload["zone"] = cachedZonePayload
+      return payload
+    }
   }
 
   private func statusPayload(durationSec: Double) -> [String: Any] {
-    var payload: [String: Any] = [
-      "isRecording": isRecording,
-      "durationSec": durationSec,
-      "poseCount": poseSamples.count,
-      "trackingState": trackingState,
-      "trackingReason": trackingReason,
-      "trackingReasonCode": trackingReasonCode,
-      "depthSupported": DepthRecorder.isSupported,
-      "depthFrameCount": depthRecorder.frameCount,
-      "floorDetected": floorTracker.isDetected,
-    ]
-    if let floorY = floorTracker.floorPlane?.y {
-      payload["floorY"] = floorY
-    }
-    if let zone = zonePayload() {
-      payload["zone"] = zone
-    }
+    var payload = lockedStatusPayload()
+    payload["durationSec"] = durationSec
+    payload["depthSupported"] = DepthRecorder.isSupported
     if let center = zoneCenterPayload() {
       payload["zoneCenter"] = center
     }
@@ -805,14 +841,6 @@ final class ARCaptureManager: NSObject {
       }
     }
 
-    let hitTypes: ARHitTestResult.ResultType = [
-      .existingPlaneUsingExtent,
-      .estimatedHorizontalPlane,
-    ]
-    if let hit = view.hitTest(point, types: hitTypes).first {
-      return hit.worldTransform
-    }
-
     return nil
   }
 
@@ -877,7 +905,7 @@ final class ARCaptureManager: NSObject {
       guard let name = node.name else {
         return
       }
-      if name.hasPrefix("rail-") || name == "outline" {
+      if name.hasPrefix("rail-") {
         node.geometry?.firstMaterial?.diffuse.contents = borderColor
         node.geometry?.firstMaterial?.emission.contents = borderColor.withAlphaComponent(locked ? 0.35 : 0.2)
       } else if name == "fill" {
@@ -972,12 +1000,6 @@ final class ARCaptureManager: NSObject {
     fillNode.eulerAngles.x = -.pi / 2
     fillNode.position = SCNVector3(0, 0.001, 0)
     container.addChildNode(fillNode)
-
-    // Legacy outline node name kept for style updates on older builds.
-    let outline = SCNNode()
-    outline.name = "outline"
-    outline.isHidden = true
-    container.addChildNode(outline)
 
     return container
   }

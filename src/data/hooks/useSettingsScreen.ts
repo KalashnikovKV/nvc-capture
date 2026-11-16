@@ -1,0 +1,82 @@
+import { useFocusEffect, useNavigation } from '@react-navigation/native';
+import { useCallback, useEffect, useState } from 'react';
+import { Alert } from 'react-native';
+
+import {
+  disconnectComputer,
+  listComputers,
+  readSafetySquare,
+  writeSafetySquare,
+  type Computer,
+} from '@/data';
+import { ScreenName, type AppNavigationProp } from '@/navigation/types';
+import { t } from '@/res';
+import { confirmAction, errorMessage } from '@/utils';
+
+import type { SettingsScreenState } from './types';
+
+export function useSettingsScreen(): SettingsScreenState {
+  const navigation = useNavigation<AppNavigationProp>();
+  const [safetySquare, setSafetySquare] = useState(true);
+  const [computers, setComputers] = useState<Computer[] | null>(null);
+  const [computersError, setComputersError] = useState<string | null>(null);
+  const [isLoadingComputers, setIsLoadingComputers] = useState(false);
+
+  useEffect(() => {
+    void readSafetySquare().then(setSafetySquare);
+  }, []);
+
+  const loadComputers = useCallback(async () => {
+    setIsLoadingComputers(true);
+    try {
+      setComputers(await listComputers());
+      setComputersError(null);
+    } catch (error) {
+      setComputersError(errorMessage(error, t('settings.computersFailed')));
+    } finally {
+      setIsLoadingComputers(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadComputers();
+    }, [loadComputers]),
+  );
+
+  const handleSafetySquareChange = (enabled: boolean) => {
+    setSafetySquare(enabled);
+    void writeSafetySquare(enabled).catch(() => {
+      // Not saved: show the setting the next capture will really use.
+      setSafetySquare(!enabled);
+    });
+  };
+
+  const handleDisconnect = (computer: Computer) => {
+    const browser = computer.browser ?? t('settings.unknownBrowser');
+    confirmAction({
+      title: t('settings.disconnectTitle', { browser }),
+      message: t('settings.disconnectMessage'),
+      confirmLabel: t('settings.disconnect'),
+      destructive: true,
+      onConfirm: () => {
+        void disconnectComputer(computer.id)
+          .then(loadComputers)
+          .catch((error: unknown) => {
+            Alert.alert(t('common.error'), errorMessage(error, t('settings.computersFailed')));
+          });
+      },
+    });
+  };
+
+  return {
+    safetySquare,
+    computers,
+    computersError,
+    isLoadingComputers,
+    loadComputers,
+    handleSafetySquareChange,
+    handleDisconnect,
+    openConnect: () => navigation.navigate(ScreenName.Connect),
+  };
+}

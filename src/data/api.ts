@@ -1,0 +1,248 @@
+import { File, UploadType } from 'expo-file-system';
+import * as SecureStore from 'expo-secure-store';
+
+import { DEVICE_KEY_ITEM, REQUEST_TIMEOUT_MS, t } from '@/res';
+
+import type { Computer, PairingKey, PairingRequest, ServiceJob, UploadHandle } from './types';
+
+/**
+ * The NVC Maps service as the phone sees it. The phone registers once and keeps the device key
+ * in the Keychain (this device only); every call carries it as a Bearer token. The key is the
+ * only credential: there are no accounts, names or e-mails.
+ */
+
+class ServiceError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'ServiceError';
+  }
+}
+
+const DEVICE_KEY_OPTIONS: SecureStore.SecureStoreOptions = {
+  keychainAccessible: SecureStore.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
+};
+
+/** Base address of the service from the build, without a trailing slash; null if not set. */
+function serviceUrl(): string | null {
+  const raw = process.env.EXPO_PUBLIC_NVC_SERVICE_URL?.trim();
+  return raw ? raw.replace(/\/+$/, '') : null;
+}
+
+/** The address as people type it: maps.example.com, without the scheme. */
+export function serviceHost(): string | null {
+  return serviceUrl()?.replace(/^https?:\/\//, '') ?? null;
+}
+
+/**
+ * The address calls go to. The device key travels in every request, so a release build talks
+ * to the service over HTTPS only; plain HTTP is allowed in development builds for a local stack.
+ */
+function requireServiceUrl(): string {
+  const url = serviceUrl();
+  if (!url) {
+    throw new ServiceError(t('service.notConfigured'));
+  }
+  const secure = url.startsWith('https://');
+  if (!secure && !(__DEV__ && url.startsWith('http://'))) {
+    throw new ServiceError(t('service.insecure'));
+  }
+  return url;
+}
+
+/** The text of an error answer from the service: FastAPI puts it in detail, as a string or {message}. */
+function readProblemDetail(body: string): string | null {
+  try {
+    const parsed = JSON.parse(body) as { detail?: unknown } | null;
+    const detail = parsed?.detail;
+    if (typeof detail === 'string' && detail) {
+      return detail;
+    }
+    if (detail && typeof detail === 'object' && 'message' in detail) {
+      const message = (detail as { message?: unknown }).message;
+      if (typeof message === 'string' && message) {
+        return message;
+      }
+    }
+  } catch {
+    // Not JSON: a proxy or a crash page.
+  }
+  return null;
+}
+
+function readProblemMessage(status: number, body: string): string {
+  return readProblemDetail(body) ?? t('service.failed', { status });
+}
+
+/**
+ * True when the service itself says it does not know the device key (its database was reset).
+ * A 401 page from a proxy or a captive portal is not the service's JSON and keeps the key: the
+ * key is the only link to this phone's maps.
+ */
+function isUnknownDeviceAnswer(status: number, body: string): boolean {
+  return status === 401 && readProblemDetail(body) !== null;
+}
+
+/** A successful answer that is not the JSON the app expects is treated as a service error. */
+function parseJson<T>(status: number, body: string): T {
+  try {
+    return JSON.parse(body) as T;
+  } catch {
+    throw new ServiceError(t('service.failed', { status }));
+  }
+}
+
+async function fetchWithTimeout(path: string, init: RequestInit = {}): Promise<Response> {
+  const url = `${requireServiceUrl()}${path}`;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } catch (error) {
+    const timedOut = error instanceof Error && error.name === 'AbortError';
+    throw new ServiceError(timedOut ? t('service.timeout') : t('service.offline'));
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+let pendingRegistration: Promise<string> | null = null;
+
+async function registerDevice(): Promise<string> {
+  const response = await fetchWithTimeout('/api/devices', {
+    method: 'POST',
+    headers: { Accept: 'application/json' },
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    throw new ServiceError(readProblemMessage(response.status, body));
+  }
+  const key = parseJson<{ device_key?: unknown }>(response.status, body).device_key;
+  if (typeof key !== 'string' || key.length < 32) {
+    throw new ServiceError(t('service.failed', { status: response.status }));
+  }
+  await SecureStore.setItemAsync(DEVICE_KEY_ITEM, key, DEVICE_KEY_OPTIONS);
+  return key;
+}
+
+/** The device key from the Keychain; the first call registers the phone. */
+async function deviceKey(): Promise<string> {
+  const stored = await SecureStore.getItemAsync(DEVICE_KEY_ITEM, DEVICE_KEY_OPTIONS);
+  if (stored) {
+    return stored;
+  }
+  // Two screens may ask at once: register only once.
+  pendingRegistration ??= registerDevice().finally(() => {
+    pendingRegistration = null;
+  });
+  return pendingRegistration;
+}
+
+/** Forget a key the service no longer knows (its database was reset); the next call registers. */
+async function forgetDeviceKey(): Promise<void> {
+  await SecureStore.deleteItemAsync(DEVICE_KEY_ITEM, DEVICE_KEY_OPTIONS);
+}
+
+async function fetchWithDeviceKey(
+  path: string,
+  init: RequestInit = {},
+  isRetry = false,
+): Promise<Response> {
+  const key = await deviceKey();
+  const response = await fetchWithTimeout(path, {
+    ...init,
+    headers: {
+      Accept: 'application/json',
+      ...(init.body ? { 'Content-Type': 'application/json' } : {}),
+      ...init.headers,
+      Authorization: `Bearer ${key}`,
+    },
+  });
+  if (response.ok) {
+    return response;
+  }
+  const body = await response.text();
+  if (!isRetry && isUnknownDeviceAnswer(response.status, body)) {
+    await forgetDeviceKey();
+    return fetchWithDeviceKey(path, init, true);
+  }
+  throw new ServiceError(readProblemMessage(response.status, body));
+}
+
+async function readJson<T>(response: Response): Promise<T> {
+  return parseJson<T>(response.status, await response.text());
+}
+
+export async function listJobs(): Promise<ServiceJob[]> {
+  return readJson<ServiceJob[]>(await fetchWithDeviceKey('/api/jobs'));
+}
+
+export async function inspectPairing(key: PairingKey): Promise<PairingRequest> {
+  const response = await fetchWithDeviceKey('/api/pairings/inspect', {
+    method: 'POST',
+    body: JSON.stringify(key),
+  });
+  return readJson<PairingRequest>(response);
+}
+
+export async function approvePairing(key: PairingKey): Promise<void> {
+  await fetchWithDeviceKey('/api/pairings/approve', {
+    method: 'POST',
+    body: JSON.stringify(key),
+  });
+}
+
+export async function listComputers(): Promise<Computer[]> {
+  return readJson<Computer[]>(await fetchWithDeviceKey('/api/computers'));
+}
+
+export async function disconnectComputer(id: number): Promise<void> {
+  await fetchWithDeviceKey(`/api/computers/${id}`, { method: 'DELETE' });
+}
+
+/**
+ * Send a capture zip as the multipart field ``bundle``. The answer is the job: new (201) or the
+ * one built from the same file before (200). Progress goes from 0 to 1.
+ */
+export async function uploadCapture(
+  zipUri: string,
+  onProgress: (share: number) => void,
+): Promise<UploadHandle> {
+  const url = `${requireServiceUrl()}/api/jobs`;
+  const key = await deviceKey();
+  const controller = new AbortController();
+
+  const done = (async () => {
+    let result;
+    try {
+      result = await new File(zipUri).upload(url, {
+        httpMethod: 'POST',
+        uploadType: UploadType.MULTIPART,
+        fieldName: 'bundle',
+        mimeType: 'application/zip',
+        headers: { Accept: 'application/json', Authorization: `Bearer ${key}` },
+        // A foreground session reports a dead network at once instead of retrying forever.
+        sessionType: 'foreground',
+        signal: controller.signal,
+        onProgress: ({ bytesSent, totalBytes }) => {
+          if (totalBytes > 0) {
+            onProgress(Math.min(1, bytesSent / totalBytes));
+          }
+        },
+      });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw error;
+      }
+      throw new ServiceError(t('service.offline'));
+    }
+    if (isUnknownDeviceAnswer(result.status, result.body)) {
+      await forgetDeviceKey();
+    }
+    if (result.status < 200 || result.status >= 300) {
+      throw new ServiceError(readProblemMessage(result.status, result.body));
+    }
+    return parseJson<ServiceJob>(result.status, result.body);
+  })();
+
+  return { done, cancel: () => controller.abort() };
+}

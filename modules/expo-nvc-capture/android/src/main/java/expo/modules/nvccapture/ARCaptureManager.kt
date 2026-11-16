@@ -28,6 +28,7 @@ import java.nio.ByteBuffer
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
@@ -512,7 +513,13 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       .put("horizontal_fov_deg", horizontalFovDeg)
       .put("safety_square", safetySquareEnabled)
       .put("depth", JSONObject().put("available", false))
-      .put("recorded_at", SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US).format(Date()))
+      .put(
+        "recorded_at",
+        // 'Z' marks UTC, so the time is formatted in UTC rather than the phone's zone.
+        SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'", Locale.US)
+          .apply { timeZone = TimeZone.getTimeZone("UTC") }
+          .format(Date()),
+      )
 
     intrinsics?.let { metadata.put("camera_intrinsics", it) }
 

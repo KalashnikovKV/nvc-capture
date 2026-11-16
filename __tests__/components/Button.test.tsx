@@ -1,0 +1,40 @@
+import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+
+import { Button, ButtonSize, ButtonVariant } from '@/components';
+
+afterEach(async () => {
+  await cleanup();
+});
+
+describe('Button', () => {
+  it('reads its label to screen readers unless given a fuller one', async () => {
+    const onPress = jest.fn();
+    await render(<Button label="Build map" onPress={onPress} />);
+
+    await fireEvent.press(screen.getByLabelText('Build map'));
+    expect(onPress).toHaveBeenCalledTimes(1);
+
+    await render(
+      <Button
+        label="Close"
+        accessibilityLabel="Close and keep the capture in My maps"
+        variant={ButtonVariant.Secondary}
+        size={ButtonSize.Compact}
+        onPress={jest.fn()}
+      />,
+    );
+    expect(screen.getByLabelText('Close and keep the capture in My maps')).toBeTruthy();
+  });
+
+  it('does nothing while disabled and says so', async () => {
+    const onPress = jest.fn();
+    await render(
+      <Button label="Connect" variant={ButtonVariant.Text} disabled onPress={onPress} />,
+    );
+
+    const button = screen.getByLabelText('Connect');
+    await fireEvent.press(button);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(button).toBeDisabled();
+  });
+});

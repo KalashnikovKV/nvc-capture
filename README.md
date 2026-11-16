@@ -2,25 +2,25 @@
 
 Mobile capture client for **A System for Creating 3D Game Maps from Video**.
 
-Records a bounded surface patch on a LiDAR phone and exports a bundle for [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography). Canonical product requirements live in the diploma blueprint / TZ (Russian); this README matches those contracts in English.
+Records a bounded surface patch on a LiDAR phone, checks it, and sends it to the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) service, which builds the map. Canonical product requirements live in the diploma blueprint / TZ (Russian); this README matches those contracts in English.
 
 ## Role in the system
 
-| Stage | Capture app |
-|-------|-------------|
-| **Before diploma (now)** | Record + preflight + local share. Bundle: `video.mp4`, `poses.json`, `metadata.json`, metric depth. **No** cloud upload, **no** in-app map viewer. |
-| **During diploma** | Same capture UX; operator shares / uploads the bundle into the **browser** (or later API). Acceptance platform stays **iOS / iPadOS + LiDAR**. |
-| **After diploma** | Upload straight from the phone; Android enters acceptance. Full game / mandatory Unreal remain out of scope. |
+- **Scan**: record a spot of about 80×80 cm, check the take on the phone (preflight), keep it in **My maps**.
+- **Build map**: the phone zips the capture (`video.mp4`, `poses.json`, `metadata.json`, LiDAR depth) and uploads it; My maps shows *Sending N% → Queued → Building → Ready* or *Failed* with the reason.
+- **Use on a computer**: the sign-in page of the web client (`nvc-walk`) shows a QR code and an 8-character code. The app scans the code (or the user types it), shows which browser asks and approves it. That browser then sees this phone's maps. **Settings → Connected computers** lists and disconnects them.
+- There are no accounts: the phone registers once and keeps its device key in the iOS Keychain (this device only).
 
-Screens (TZ): record → bundle check → error / reshoot. Browser upload / walk is a separate React SPA, not this app.
+Acceptance platform: **iOS / iPadOS + LiDAR**. The web client shows, walks and downloads the maps.
 
 ## Stack
 
 - **Expo SDK 57** + **React Native 0.86** + **React 19**
-- **Expo Router**
+- **React Navigation 7**: a native stack (tabs + the Use on a computer modal) and bottom tabs, declared in `src/navigation`
+- `expo-camera` (QR codes), `expo-secure-store` (device key), `expo-file-system` (upload with progress)
 - Native module **`expo-nvc-capture`**
-  - iOS: **ARKit** + AVAssetWriter (+ **LiDAR** depth on Pro devices) — **MVP acceptance**
-  - Android: **ARCore** (plumbing only; no metric depth; **not** diploma acceptance)
+  - iOS: **ARKit** + AVAssetWriter (+ **LiDAR** depth on Pro devices) — **MVP acceptance**; it also writes the capture zip straight from disk (`writeCaptureZip`: the video streamed and stored, the rest deflated, fixed entry dates), so a take never passes through JavaScript memory
+  - Android: **ARCore** (plumbing only; no metric depth, no capture zip; **not** diploma acceptance)
 
 ## Requirements
 
@@ -30,9 +30,19 @@ Screens (TZ): record → bundle check → error / reshoot. Browser upload / walk
 - **Expo Go is not supported** — development build required
 - Simulator / browser: UI only, no AR recording
 
+## Service address
+
+The app talks to the service named at build time. Put it into `.env.local` (not committed):
+
+```bash
+EXPO_PUBLIC_NVC_SERVICE_URL=https://maps.example.com
+```
+
+The device key goes with every request, so a release build refuses an address that does not start with `https://`. Variables are built into the JavaScript bundle: after changing the file restart Metro with `npx expo start --clear`. A development build also accepts plain HTTP for a local stack, for example `http://192.168.1.20:8000` (the Mac's address on the same Wi-Fi, where `docker compose up` runs the service).
+
 ## Run on a phone
 
-Expo Go cannot load the AR module. `npx expo start` only serves JavaScript and opens Expo Go. Recording needs a development build installed on a physical iPhone or iPad. The simulator shows the UI and does not record.
+Expo Go cannot load the AR module. Recording needs a development build installed on a physical iPhone or iPad; Metro only serves it JavaScript. The simulator shows the UI and does not record.
 
 Unlock the phone and connect it with a cable. In **Settings → Developer** the computer must be trusted.
 
@@ -52,29 +62,27 @@ npm install
 npx expo prebuild
 ```
 
-Run `prebuild` again only when native config changes. It rewrites `ios/` and clears the signing team chosen in Xcode.
+Run `prebuild` again only when native config or native packages change (`--clean` after removing a plugin). It rewrites `ios/` and `android/`; the signing team comes from `.env.local` (step 3), so it survives.
 
 ### 3. Choose a development team
 
-A device build cannot be installed while **Team** is **None**.
+A device build cannot be installed while **Team** is **None**. The team is personal, so it is not in git: put its id into `.env.local` before `prebuild`, and `app.config.ts` passes it to the iOS project.
 
 ```bash
-open ios/NVCCapture.xcworkspace
+APPLE_TEAM_ID=ABCDE12345
 ```
 
-Select the **NVCCapture** target → **Signing & Capabilities** → **Team**. Leave **Automatically manage signing** on. Bundle id is `dev.neuralvideocartography.capture`.
-
-If the Team list is empty, add an Apple ID in Xcode → Settings → Accounts, then pick it here.
+The id is in Xcode → Settings → Accounts (add your Apple ID there first) or in an `Apple Development` certificate in Keychain Access (Organizational Unit). Without `.env.local`, pick the team by hand: `open ios/NVCCapture.xcworkspace` → **NVCCapture** target → **Signing & Capabilities** → **Team**, with **Automatically manage signing** on. Bundle id is `dev.neuralvideocartography.capture`.
 
 ### 4. Start Metro
 
 In one terminal:
 
 ```bash
-npx expo start --dev-client
+npx expo start
 ```
 
-Leave it running. The dev client on the phone loads the interface from this server.
+Leave it running. The development build on the phone loads the interface from this server: the Mac's address is built into the app. Do not scan the QR code Metro prints — it opens Expo Go, which cannot run this app.
 
 ### 5. Build and install on that phone
 
@@ -98,24 +106,57 @@ xcrun devicectl device process launch --device <Identifier> dev.neuralvideocarto
 
 The phone must stay unlocked. Metro from step 4 has to be running so the app can load the current interface.
 
+### 6. Trust the developer on the phone (first install)
+
+With a free Apple ID (a Personal Team) the first launch stops with `its profile has not been explicitly trusted by the user`, and the app icon opens **Untrusted Developer**. On the phone open **Settings → General → VPN & Device Management**, tap the **Apple Development** entry with your Apple ID under **Developer App** and trust it. The phone needs internet for this check. Then open the app from the home screen.
+
+Allow **Local Network** access when the app asks: without it the app reaches neither Metro nor a service on the Mac. If it was denied, turn it on in **Settings → Privacy & Security → Local Network**. A Personal Team profile expires after 7 days; then the app stops opening until step 5 runs again.
+
+## Project structure
+
+```text
+index.ts              registerRootComponent(App)
+src/
+├── App.tsx           SafeAreaProvider, ErrorBoundary, NavigationContainer, splash
+├── navigation/       MainFlow (RootStack: tabs + Use on a computer modal), RootStack, Tabs,
+│                     types.ts (ScreenName, StackParamList, TabParamList, AppNavigationProp)
+├── screens/          ScanScreen, MapsScreen, SettingsScreen, ConnectScreen
+├── components/       Button, CaptureCard, CaptureOverlay, CaptureResultSheet, TabBar, …
+├── data/             service API (api.ts), captures, preflight, map builds; types/ — domain types;
+│   └── hooks/        useScanScreen, useMapsScreen, useSettingsScreen, useConnectScreen,
+│                     useCaptureSession, useTheme, useInterval; types.ts — screen state types
+├── res/              colors.ts, constants.ts (spacing, zone limits, pairing, timings), locales/en.ts
+└── utils/            small functions used in several places (errorMessage, formatAgo, confirmAction, …)
+__tests__/            components/, screens/, data/, data/hooks/, navigation/, res/, utils/, fixtures/
+```
+
+- Screens are registered in `src/navigation` by `ScreenName`; code navigates with
+  `navigation.navigate(ScreenName.Maps)`, never with strings.
+- A screen or component is a PascalCase folder: `X.tsx`, `X.styles.ts`, `X.types.ts`, `index.ts`;
+  its logic lives in a hook in `data/hooks`.
+- Every folder exposes its public API through `index.ts`; files inside a folder import each other by
+  relative path. `navigation/types` is imported directly, so screens do not import the navigators.
+- Enums are `as const` objects with a type of the same name (`JobStatus.Queued`).
+
 ## Tests
 
 [![CI](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml/badge.svg)](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml)
 
-The suite guards the rules the phone owns: a take that is too short or too small is not a ready map, pose files must match schema 1.0.0 in Y-up meters, the zip refuses paths that leave the capture folder, camera permission failures stay on the permission screen, recording stops itself once at 30 seconds, and an uncaught render error can be retried.
+The suite guards the rules the phone owns: a take that is too short or too small is not a ready map and leaves no files on the phone, pose files must match schema 1.0.0 in Y-up meters, captures keep their maps when iOS moves the app folder, a 401 that does not come from the service keeps the device key, the zip refuses paths that leave the capture folder, camera permission failures stay on the permission screen, recording stops itself once at 30 seconds, and an uncaught render error can be retried.
 
 | Layer | What it drives | Tool |
 | --- | --- | --- |
 | Unit | Preflight, zone limits, permissions, copy | Jest |
 | Property and contract | Any pose track stays finite; zone issues match the numeric limits; only schema 1.0.0 round-trips | fast-check |
-| Component | Scan screen, result sheet, maps list, error boundary | React Native Testing Library |
-| Integration | Stop, real preflight, capture index, list | Jest, in-memory filesystem |
+| Component | Scan, My maps, Settings, Use on a computer, result sheet, map card, error boundary | React Native Testing Library |
+| Integration | Stop, real preflight, capture index, list; Build map with upload progress and job status | Jest, in-memory filesystem, mocked service |
 | Journey | Record, auto-stop at 30 s, ready sheet; short take asks for a reshoot | Same UI and hooks, native AR replaced by a test double |
 | Speed | A 4000-frame track is scored in under a second | Jest |
 
 ```bash
 npm test
 npm run lint
+npm run typecheck
 ```
 
 `npm test` collects coverage and fails when statement, branch, function, or line coverage of `src/` drops below 70%.
@@ -124,7 +165,7 @@ GitHub Actions runs on every push and pull request. The run is one chain, and ea
 
 Lint → Test → Bundle → iOS → Publish
 
-Lint checks the code. Test runs the suite and stores `coverage`. Bundle exports the iOS JavaScript bundle and stores `ios-js-bundle`. iOS generates the native project, compiles `NVCCapture` for the simulator, and stores `ios-simulator-app`. Publish downloads both artifacts and fails if either file is missing. A failed box stops the rest of the chain.
+Lint checks the code and the TypeScript types of the app and the tests. Test runs the suite and stores `coverage`. Bundle exports the iOS JavaScript bundle and stores `ios-js-bundle`. iOS generates the native project, compiles `NVCCapture` for the simulator, and stores `ios-simulator-app`. Publish downloads both artifacts and fails if either file is missing. A failed box stops the rest of the chain.
 
 The simulator app is unsigned. A build for a physical iPhone needs an Apple distribution certificate, which is not stored in the repository. ARKit on a LiDAR phone is not driven in CI. This repository has no job queue, so the run does not open a map or walk a collision mesh.
 
@@ -136,7 +177,8 @@ Default zone **80×80 cm** (configurable; larger = more compute). Metadata write
 2. Aim at a floor / table / mock-up patch (~80×80 cm); no close-up faces  
 3. **Record** → slow orbit **10–30 s**, covering floor and zone edges  
 4. **Stop** (auto-stop at 30 s) → preflight  
-5. **Share bundle** → local `nvc build` (before diploma) or browser upload (diploma)
+5. **Build map** → My maps follows the build; **Use on a computer** opens it in the browser
+6. Offline or for debugging: **⋯ → Share capture file** exports the same zip (AirDrop, Files) for the web client's *Add capture* dialog or a local run:
 
 ```bash
 nvc build capture_YYYY-MM-DD_HHMMSS/video.mp4 \

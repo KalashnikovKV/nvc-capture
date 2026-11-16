@@ -117,7 +117,6 @@ export type TrackingState = 'normal' | 'limited' | 'notAvailable';
 export type TrackingReasonCode =
   | ''
   | 'initializing'
-  | 'starting'
   | 'excessive_motion'
   | 'insufficient_features'
   | 'insufficient_light'

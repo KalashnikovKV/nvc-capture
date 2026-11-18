@@ -40,6 +40,7 @@ export const useMapBuilds = buildsStore.use;
 export function resetMapBuilds(): void {
   uploadCancels.clear();
   cancelledCaptures.clear();
+  refreshInFlight = null;
   buildsStore.set(INITIAL_BUILDS);
 }
 
@@ -55,8 +56,21 @@ function setSendState(captureId: string, next: SendState | null): void {
   });
 }
 
-/** Read the jobs of this phone from the service; a failure is kept to be shown, not thrown. */
-export async function refreshJobs(): Promise<void> {
+let refreshInFlight: Promise<void> | null = null;
+
+/**
+ * Read the jobs of this phone from the service; a failure is kept to be shown, not thrown.
+ * A call made while one is running gets that one: with a slow service the 5-second poll
+ * would otherwise pile requests up and let an older answer overwrite a newer one.
+ */
+export function refreshJobs(): Promise<void> {
+  refreshInFlight ??= loadJobs().finally(() => {
+    refreshInFlight = null;
+  });
+  return refreshInFlight;
+}
+
+async function loadJobs(): Promise<void> {
   try {
     const jobs = await listJobs();
     buildsStore.set((current) => ({

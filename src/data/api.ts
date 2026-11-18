@@ -137,9 +137,16 @@ async function deviceKey(): Promise<string> {
   return pendingRegistration;
 }
 
-/** Forget a key the service no longer knows (its database was reset); the next call registers. */
-async function forgetDeviceKey(): Promise<void> {
-  await SecureStore.deleteItemAsync(DEVICE_KEY_ITEM, DEVICE_KEY_OPTIONS);
+/**
+ * Forget a key the service no longer knows (its database was reset); the next call registers.
+ * Only the key that was refused is forgotten: a slower request must not delete the new key
+ * another request has registered meanwhile.
+ */
+async function forgetDeviceKey(refused: string): Promise<void> {
+  const stored = await SecureStore.getItemAsync(DEVICE_KEY_ITEM, DEVICE_KEY_OPTIONS);
+  if (stored === refused) {
+    await SecureStore.deleteItemAsync(DEVICE_KEY_ITEM, DEVICE_KEY_OPTIONS);
+  }
 }
 
 async function fetchWithDeviceKey(
@@ -162,7 +169,7 @@ async function fetchWithDeviceKey(
   }
   const body = await response.text();
   if (!isRetry && isUnknownDeviceAnswer(response.status, body)) {
-    await forgetDeviceKey();
+    await forgetDeviceKey(key);
     return fetchWithDeviceKey(path, init, true);
   }
   throw new ServiceError(readProblemMessage(response.status, body));
@@ -236,7 +243,7 @@ export async function uploadCapture(
       throw new ServiceError(t('service.offline'));
     }
     if (isUnknownDeviceAnswer(result.status, result.body)) {
-      await forgetDeviceKey();
+      await forgetDeviceKey(key);
     }
     if (result.status < 200 || result.status >= 300) {
       throw new ServiceError(readProblemMessage(result.status, result.body));

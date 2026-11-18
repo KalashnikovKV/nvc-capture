@@ -1,7 +1,13 @@
 import type { SavedCapture } from '@/data';
-import { uploadCapture } from '@/data/api';
+import { listJobs, uploadCapture } from '@/data/api';
 import { captureRepository } from '@/data/captureRepository';
-import { buildMap, cancelBuild, getCaptureStatus, resetMapBuilds } from '@/data/mapBuilds';
+import {
+  buildMap,
+  cancelBuild,
+  getCaptureStatus,
+  refreshJobs,
+  resetMapBuilds,
+} from '@/data/mapBuilds';
 
 jest.mock('expo-file-system/legacy', () => ({
   deleteAsync: jest.fn(async () => undefined),
@@ -45,6 +51,28 @@ beforeEach(() => {
 });
 
 describe('map builds', () => {
+  it('asks the service for the jobs once while an answer is on its way', async () => {
+    let answer: (jobs: unknown[]) => void = () => undefined;
+    const list = listJobs as jest.Mock;
+    list.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+
+    const first = refreshJobs();
+    const second = refreshJobs();
+    answer([]);
+    await Promise.all([first, second]);
+    expect(list).toHaveBeenCalledTimes(1);
+
+    // The next poll asks again.
+    list.mockResolvedValueOnce([]);
+    await refreshJobs();
+    expect(list).toHaveBeenCalledTimes(2);
+  });
+
   it('stops an upload that was asked to stop while it was being set up', async () => {
     // Setting up may take a request: the phone registers before its first upload.
     let finishSetup: () => void = () => undefined;

@@ -290,4 +290,26 @@ describe('capture index', () => {
     getInfoAsync.mockResolvedValue({ exists: true });
     await expect(listCaptures()).resolves.toEqual([]);
   });
+
+  it('does not read the files of a capture the index already has', async () => {
+    const capture = makeCaptureResult();
+    const indexed: SavedCapture[] = [
+      { ...capture, preflightOk: true, savedAt: '2026-10-06T11:59:00.000Z' },
+    ];
+    getInfoAsync.mockImplementation(async (path: string) => ({
+      exists: !path.endsWith('.zip'),
+      isDirectory: path === capture.directory,
+    }));
+    readAsStringAsync.mockResolvedValue(JSON.stringify(indexed));
+    readDirectoryAsync.mockResolvedValue([capture.captureId]);
+
+    const captures = await listCaptures();
+
+    expect(captures.map((entry) => entry.captureId)).toEqual([capture.captureId]);
+    // Only index.json was read: poses.json of a long capture is megabytes of JSON.
+    expect(readAsStringAsync.mock.calls.map(([path]) => path)).toEqual([
+      '/documents/captures/index.json',
+    ]);
+    expect(writeAsStringAsync).not.toHaveBeenCalled();
+  });
 });

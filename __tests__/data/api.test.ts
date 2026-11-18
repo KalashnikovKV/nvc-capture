@@ -131,7 +131,11 @@ describe('device key', () => {
   });
 
   it('registers again when the service no longer knows the key', async () => {
-    getItem.mockResolvedValueOnce('old-key').mockResolvedValueOnce(null);
+    // Read for the call, read again before forgetting it, then gone.
+    getItem
+      .mockResolvedValueOnce('old-key')
+      .mockResolvedValueOnce('old-key')
+      .mockResolvedValueOnce(null);
     fetchMock
       .mockResolvedValueOnce(answer(401, { detail: 'Sign in again.' }))
       .mockResolvedValueOnce(answer(201, { device_key: KEY }))
@@ -143,6 +147,19 @@ describe('device key', () => {
     const lastCall = fetchMock.mock.calls[2];
     expect(lastCall[0]).toBe(`${URL}/api/jobs`);
     expect(lastCall[1].headers.Authorization).toBe(`Bearer ${KEY}`);
+  });
+
+  it('does not forget a new key because an older one was refused late', async () => {
+    // Another request has already registered again: the store holds the new key.
+    getItem.mockResolvedValueOnce('old-key').mockResolvedValue(KEY);
+    fetchMock
+      .mockResolvedValueOnce(answer(401, { detail: 'Sign in again.' }))
+      .mockResolvedValueOnce(answer(200, []));
+
+    await expect(listJobs()).resolves.toEqual([]);
+
+    expect(deleteItem).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${KEY}`);
   });
 
   it('keeps the key when a 401 does not come from the service', async () => {

@@ -44,7 +44,9 @@ async function writeIndex(captures: SavedCapture[]): Promise<void> {
 
 async function reconcileCaptures(): Promise<SavedCapture[]> {
   const indexed = await readIndex();
-  const onDisk = await scanDiskCaptures();
+  // An indexed capture keeps its own record; only one without a save time needs the folder's.
+  const known = new Set(indexed.filter((entry) => entry.savedAt).map((entry) => entry.captureId));
+  const onDisk = await scanDiskCaptures(known);
 
   const byId = new Map<string, SavedCapture>();
   for (const capture of onDisk) {

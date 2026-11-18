@@ -43,7 +43,10 @@ export function useCaptureSession(options: UseCaptureSessionOptions = {}): Captu
     ExpoNvcCaptureModule.resumeSessionIfNeeded?.();
 
     const subscription = ExpoNvcCaptureModule.addListener('onStatusUpdate', (event) => {
-      setStatus(event);
+      // The preview reports ten times a second; the screen renders only when something changed.
+      setStatus((current) =>
+        JSON.stringify(current) === JSON.stringify(event) ? current : event,
+      );
       if (event.trackingState !== 'notAvailable') {
         setIsReady(true);
       }

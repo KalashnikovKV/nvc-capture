@@ -92,8 +92,13 @@ async function captureFromDirectory(captureId: string): Promise<SavedCapture | n
   };
 }
 
-/** Discover native capture folders that were never written to index.json. */
-export async function scanDiskCaptures(): Promise<SavedCapture[]> {
+/**
+ * Discover native capture folders that were never written to index.json. Folders in `known`
+ * are skipped: reading one means parsing its whole poses.json, and the index already has it.
+ */
+export async function scanDiskCaptures(
+  known: ReadonlySet<string> = new Set(),
+): Promise<SavedCapture[]> {
   await ensureCapturesRoot();
 
   let entries: string[] = [];
@@ -105,7 +110,7 @@ export async function scanDiskCaptures(): Promise<SavedCapture[]> {
 
   const discovered: SavedCapture[] = [];
   for (const entry of entries) {
-    if (!CAPTURE_ID_PATTERN.test(entry)) {
+    if (!CAPTURE_ID_PATTERN.test(entry) || known.has(entry)) {
       continue;
     }
 

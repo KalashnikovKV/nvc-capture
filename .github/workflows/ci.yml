@@ -3,6 +3,8 @@ name: CI
 on:
   push:
   pull_request:
+  # Run by hand from the Actions tab.
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -42,7 +44,30 @@ jobs:
       - name: Install dependencies
         run: npm ci
       - name: Test
-        run: npm test
+        # Fails below 70 % coverage (jest.config.js).
+        run: |
+          mkdir -p reports
+          npm test -- --json --outputFile=reports/jest.json \
+            --coverageReporters=text --coverageReporters=lcov --coverageReporters=json-summary
+      - name: Summary
+        if: always()
+        # Test counts and coverage on the run page, not only in the log.
+        run: |
+          node - <<'EOF' >> "$GITHUB_STEP_SUMMARY"
+          const fs = require('fs')
+          const read = (file) => (fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : null)
+          const tests = read('reports/jest.json')
+          const coverage = read('coverage/coverage-summary.json')
+          if (tests) {
+            console.log('| Tests | Passed | Failed |')
+            console.log('| --- | --- | --- |')
+            console.log(`| ${tests.numTotalTests} | ${tests.numPassedTests} | ${tests.numFailedTests} |`)
+          }
+          if (coverage) {
+            const { lines, branches, functions, statements } = coverage.total
+            console.log(`\nCoverage: lines ${lines.pct} %, branches ${branches.pct} %, functions ${functions.pct} %, statements ${statements.pct} % (the build fails below 70 %)`)
+          }
+          EOF
       - name: Upload coverage
         if: always()
         uses: actions/upload-artifact@v4

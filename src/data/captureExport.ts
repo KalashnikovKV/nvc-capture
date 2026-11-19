@@ -87,9 +87,11 @@ async function writeZip(capture: CaptureResult, folder: string): Promise<string>
   return zipUri;
 }
 
+const uploadFolder = () => `${FileSystem.cacheDirectory}uploads/`;
+
 /** The zip that Build map sends; it lives in cache/uploads/ and is deleted after sending. */
 export async function writeUploadZip(capture: CaptureResult): Promise<string> {
-  const folder = `${FileSystem.cacheDirectory}uploads/`;
+  const folder = uploadFolder();
   await FileSystem.makeDirectoryAsync(folder, { intermediates: true });
   return writeZip(capture, folder);
 }
@@ -108,5 +110,18 @@ export async function shareCaptureBundle(capture: CaptureResult): Promise<void> 
     dialogTitle: `Share ${normalized.captureId}`,
     mimeType: 'application/zip',
     UTI: 'public.zip-archive',
+  });
+}
+
+/**
+ * Zips of uploads the app was closed in the middle of: nothing is sending at start, so the
+ * whole folder goes (each zip holds a capture's video, up to hundreds of megabytes).
+ */
+export async function clearUploadLeftovers(): Promise<void> {
+  if (!FileSystem.cacheDirectory) {
+    return;
+  }
+  await FileSystem.deleteAsync(uploadFolder(), { idempotent: true }).catch((cleanError: unknown) => {
+    console.error('Could not clear old upload zips', cleanError);
   });
 }

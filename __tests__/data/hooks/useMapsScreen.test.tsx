@@ -118,6 +118,20 @@ describe('useMapsScreen', () => {
     expect(result.current.statuses[BUILT]).toEqual({ kind: 'unknown', jobId: 'job_000000000001' });
   });
 
+  it('keeps the screen working when the captures cannot be read', async () => {
+    listCaptures.mockRejectedValue(new Error('index unreadable'));
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const { result } = await renderHook(() => useMapsScreen());
+
+    await waitFor(() => {
+      expect(logged).toHaveBeenCalledWith('Could not read the captures', expect.any(Error));
+      expect(result.current.syncedAt).not.toBeNull();
+    });
+    expect(result.current.captures).toEqual([]);
+    logged.mockRestore();
+  });
+
   it('asks the service again while a map is building and stops once it is ready', async () => {
     jest.useFakeTimers();
     mockListJobs.mockResolvedValue([job('job_000000000001', 'running')]);

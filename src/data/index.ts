@@ -3,6 +3,7 @@ export {
   isCameraAccessAllowed,
   requestCameraPermission,
 } from './cameraPermissions';
+export { clearUploadLeftovers } from './captureExport';
 export { discardCaptureRecording, finishCaptureRecording } from './captureFlow';
 export { formatCaptureDateLabel } from './captureFormat';
 export { getLiveCaptureWarning } from './captureHints';

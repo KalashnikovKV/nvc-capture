@@ -10,6 +10,7 @@ import {
   serviceHost,
   uploadCapture,
 } from '@/data/api';
+import { REQUEST_TIMEOUT_MS } from '@/res';
 
 jest.mock('expo-secure-store', () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 'when-unlocked-this-device-only',
@@ -244,6 +245,32 @@ describe('calls', () => {
     aborted.name = 'AbortError';
     fetchMock.mockRejectedValueOnce(aborted);
     await expect(listJobs()).rejects.toThrow('The service did not answer in time. Try again.');
+  });
+
+  it('gives up on a service that sends its headers and then stalls', async () => {
+    jest.useFakeTimers();
+    try {
+      fetchMock.mockImplementationOnce(async (_url: string, init: RequestInit) => ({
+        ok: true,
+        status: 200,
+        text: () =>
+          new Promise<string>((_resolve, reject) => {
+            init.signal?.addEventListener('abort', () => {
+              const aborted = new Error('Aborted');
+              aborted.name = 'AbortError';
+              reject(aborted);
+            });
+          }),
+      }));
+
+      const jobs = expect(listJobs()).rejects.toThrow(
+        'The service did not answer in time. Try again.',
+      );
+      await jest.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS);
+      await jobs;
+    } finally {
+      jest.useRealTimers();
+    }
   });
 });
 

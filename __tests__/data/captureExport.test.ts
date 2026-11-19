@@ -1,7 +1,11 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
-import { shareCaptureBundle, writeUploadZip } from '@/data/captureExport';
+import {
+  clearUploadLeftovers,
+  shareCaptureBundle,
+  writeUploadZip,
+} from '@/data/captureExport';
 import { ExpoNvcCaptureModule, type CaptureResult } from 'expo-nvc-capture';
 
 jest.mock('expo-file-system/legacy', () => ({
@@ -164,5 +168,22 @@ describe('shareCaptureBundle', () => {
     await shareCaptureBundle(makeCapture());
 
     expect(shareAsync).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('clearUploadLeftovers', () => {
+  it('removes the zips an interrupted send left in the cache', async () => {
+    await clearUploadLeftovers();
+    expect(deleteAsync).toHaveBeenCalledWith('/cache/uploads/', { idempotent: true });
+  });
+
+  it('logs a cache that cannot be cleared and goes on', async () => {
+    deleteAsync.mockRejectedValueOnce(new Error('busy'));
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(clearUploadLeftovers()).resolves.toBeUndefined();
+
+    expect(logged).toHaveBeenCalledWith('Could not clear old upload zips', expect.any(Error));
+    logged.mockRestore();
   });
 });

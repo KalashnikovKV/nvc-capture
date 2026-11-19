@@ -118,7 +118,7 @@ export async function buildMap(capture: SavedCapture): Promise<void> {
     }
     setSendState(captureId, { phase: SendPhase.Sending, progress: 0 });
     const job = await sendZip(captureId, zipUri);
-    await captureRepository.setCaptureJob(captureId, job.id);
+    // The service has the capture: show its map at once, whatever happens to the index below.
     buildsStore.set((latest) => {
       const sending = { ...latest.sending };
       delete sending[captureId];
@@ -128,6 +128,10 @@ export async function buildMap(capture: SavedCapture): Promise<void> {
         jobIdByCapture: { ...latest.jobIdByCapture, [captureId]: job.id },
         jobs: { ...latest.jobs, [job.id]: job },
       };
+    });
+    // Remembered for the next start; if that fails, sending the capture again finds the same job.
+    await captureRepository.setCaptureJob(captureId, job.id).catch((indexError: unknown) => {
+      console.error('Could not remember the job of a capture', indexError);
     });
   } catch (error) {
     if (!cancelledCaptures.has(captureId)) {

@@ -1,3 +1,5 @@
+import { act, renderHook } from '@testing-library/react-native';
+
 import type { SavedCapture } from '@/data';
 import { listJobs, uploadCapture } from '@/data/api';
 import { captureRepository } from '@/data/captureRepository';
@@ -7,6 +9,7 @@ import {
   getCaptureStatus,
   refreshJobs,
   resetMapBuilds,
+  useMapBuilds,
 } from '@/data/mapBuilds';
 
 jest.mock('expo-file-system/legacy', () => ({
@@ -99,6 +102,27 @@ describe('map builds', () => {
 
     expect(cancel).toHaveBeenCalledTimes(1);
     expect(setCaptureJob).not.toHaveBeenCalled();
+  });
+
+  it('shows the new job even when the phone cannot remember it', async () => {
+    const jobId = 'job_000000000002';
+    upload.mockResolvedValue({
+      cancel: jest.fn(),
+      done: Promise.resolve({ id: jobId, status: 'queued', created_at: '2026-11-19T10:00:00Z' }),
+    });
+    setCaptureJob.mockRejectedValueOnce(new Error('disk full'));
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    const { result, unmount } = await renderHook(() => useMapBuilds());
+
+    await act(() => buildMap(capture));
+
+    expect(getCaptureStatus(capture, result.current)).toEqual({ kind: 'queued', jobId });
+    expect(logged).toHaveBeenCalledWith(
+      'Could not remember the job of a capture',
+      expect.any(Error),
+    );
+    await unmount();
+    logged.mockRestore();
   });
 
   it('shows a job status this version of the app does not know as unknown', () => {

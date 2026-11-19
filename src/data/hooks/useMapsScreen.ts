@@ -28,9 +28,14 @@ export function useMapsScreen(): MapsScreenState {
   const [isFocused, setIsFocused] = useState(false);
   const [now, setNow] = useState(() => Date.now());
 
+  // A capture list that cannot be read keeps the one on screen; the next focus tries again.
   const loadCaptures = useCallback(async () => {
-    const saved = await captureRepository.listCaptures();
-    setCaptures(saved.filter((capture) => capture.preflightOk));
+    try {
+      const saved = await captureRepository.listCaptures();
+      setCaptures(saved.filter((capture) => capture.preflightOk));
+    } catch (listError) {
+      console.error('Could not read the captures', listError);
+    }
   }, []);
 
   /** Pull to refresh: the captures on the phone and their builds on the service. */

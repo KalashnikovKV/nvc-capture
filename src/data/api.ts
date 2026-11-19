@@ -91,12 +91,17 @@ function parseJson<T>(status: number, body: string): T {
   }
 }
 
-async function fetchWithTimeout(path: string, init: RequestInit = {}): Promise<Response> {
+/** A whole answer of the service: status and body, read within the time limit. */
+type Answer = { ok: boolean; status: number; body: string };
+
+async function fetchWithTimeout(path: string, init: RequestInit = {}): Promise<Answer> {
   const url = `${requireServiceUrl()}${path}`;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...init, signal: controller.signal });
+    const response = await fetch(url, { ...init, signal: controller.signal });
+    // The body counts too: a service that sends its headers and then stalls must not hang a screen.
+    return { ok: response.ok, status: response.status, body: await response.text() };
   } catch (error) {
     const timedOut = error instanceof Error && error.name === 'AbortError';
     throw new ServiceError(timedOut ? t('service.timeout') : t('service.offline'));
@@ -108,17 +113,16 @@ async function fetchWithTimeout(path: string, init: RequestInit = {}): Promise<R
 let pendingRegistration: Promise<string> | null = null;
 
 async function registerDevice(): Promise<string> {
-  const response = await fetchWithTimeout('/api/devices', {
+  const answer = await fetchWithTimeout('/api/devices', {
     method: 'POST',
     headers: { Accept: 'application/json' },
   });
-  const body = await response.text();
-  if (!response.ok) {
-    throw new ServiceError(readProblemMessage(response.status, body));
+  if (!answer.ok) {
+    throw new ServiceError(readProblemMessage(answer.status, answer.body));
   }
-  const key = parseJson<{ device_key?: unknown }>(response.status, body).device_key;
+  const key = parseJson<{ device_key?: unknown }>(answer.status, answer.body).device_key;
   if (typeof key !== 'string' || key.length < 32) {
-    throw new ServiceError(t('service.failed', { status: response.status }));
+    throw new ServiceError(t('service.failed', { status: answer.status }));
   }
   await SecureStore.setItemAsync(DEVICE_KEY_ITEM, key, DEVICE_KEY_OPTIONS);
   return key;
@@ -153,9 +157,9 @@ async function fetchWithDeviceKey(
   path: string,
   init: RequestInit = {},
   isRetry = false,
-): Promise<Response> {
+): Promise<Answer> {
   const key = await deviceKey();
-  const response = await fetchWithTimeout(path, {
+  const answer = await fetchWithTimeout(path, {
     ...init,
     headers: {
       Accept: 'application/json',
@@ -164,19 +168,18 @@ async function fetchWithDeviceKey(
       Authorization: `Bearer ${key}`,
     },
   });
-  if (response.ok) {
-    return response;
+  if (answer.ok) {
+    return answer;
   }
-  const body = await response.text();
-  if (!isRetry && isUnknownDeviceAnswer(response.status, body)) {
+  if (!isRetry && isUnknownDeviceAnswer(answer.status, answer.body)) {
     await forgetDeviceKey(key);
     return fetchWithDeviceKey(path, init, true);
   }
-  throw new ServiceError(readProblemMessage(response.status, body));
+  throw new ServiceError(readProblemMessage(answer.status, answer.body));
 }
 
-async function readJson<T>(response: Response): Promise<T> {
-  return parseJson<T>(response.status, await response.text());
+function readJson<T>(answer: Answer): T {
+  return parseJson<T>(answer.status, answer.body);
 }
 
 export async function listJobs(): Promise<ServiceJob[]> {

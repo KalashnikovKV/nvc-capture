@@ -144,7 +144,17 @@ final class ARCaptureManager: NSObject {
   // calls SceneKit or the ARKit view, so it never waits for the render thread.
   private let captureLock = NSLock()
 
+  // The zone guide, the session flag and the status throttle are shared by threads too: the
+  // render thread moves the guide, the module queue locks and unlocks it for a take, the main
+  // thread resets it with the session, and getStatus reads them on the JS thread. They are read
+  // and changed under this lock. Off the render thread the scene graph is changed only under
+  // SCNTransaction.lock, taken before this lock; the capture lock may be taken inside this one,
+  // never the other way round.
+  private let zoneLock = NSRecursiveLock()
+
   private(set) var isRecording = false
+  // A stopped take whose files are still being written: no new take starts until it is saved.
+  private var isSaving = false
   private var safetySquareEnabled = true
   private(set) var trackingState: String = "notAvailable"
   private(set) var trackingReason: String = ""
@@ -207,6 +217,25 @@ final class ARCaptureManager: NSObject {
     return try body()
   }
 
+  @discardableResult
+  private func withZoneLock<T>(_ body: () throws -> T) rethrows -> T {
+    zoneLock.lock()
+    defer { zoneLock.unlock() }
+    return try body()
+  }
+
+  /// A change of the scene graph made off the render thread: SceneKit's lock, then the zone lock.
+  private func changingScene<T>(_ body: () throws -> T) rethrows -> T {
+    SCNTransaction.lock()
+    defer { SCNTransaction.unlock() }
+    return try withZoneLock(body)
+  }
+
+  /// Seconds into the take being recorded, 0 when nothing is recorded.
+  private func currentDurationSec() -> Double {
+    withCaptureLock { isRecording ? max(0, lastPoseTimestamp) : 0 }
+  }
+
   private func setTracking(state: String, reason: String, code: String) {
     withCaptureLock {
       trackingState = state
@@ -220,16 +249,18 @@ final class ARCaptureManager: NSObject {
     view.automaticallyUpdatesLighting = true
     view.antialiasingMode = .multisampling4X
 
-    let savedLockedTransform = zoneGuideLocked ? lockedZoneTransform : nil
+    let savedLockedTransform = withZoneLock { zoneGuideLocked ? lockedZoneTransform : nil }
     resetZoneGuideNode()
     view.scene = SCNScene()
 
     if let savedLockedTransform {
-      placeZoneGuide(at: savedLockedTransform, in: view)
-      applyZoneGuideStyle(locked: true)
+      changingScene {
+        placeZoneGuide(at: savedLockedTransform, in: view, emit: false)
+        applyZoneGuideStyle(locked: true)
+      }
     }
 
-    try? startSessionOnMainThread(forceRestart: !sessionStarted)
+    try? startSessionOnMainThread(forceRestart: !withZoneLock { sessionStarted })
   }
 
   func unbindRenderingView(_ view: ARSCNView) {
@@ -240,7 +271,7 @@ final class ARCaptureManager: NSObject {
     renderingView = nil
     resetZoneGuideNode()
     view.session.pause()
-    sessionStarted = false
+    withZoneLock { sessionStarted = false }
     setTracking(state: "notAvailable", reason: "Camera preview hidden", code: "preview_hidden")
     emitStatus(durationSec: 0)
   }
@@ -258,7 +289,7 @@ final class ARCaptureManager: NSObject {
       return
     }
 
-    try? startSessionOnMainThread(forceRestart: !sessionStarted)
+    try? startSessionOnMainThread(forceRestart: !withZoneLock { sessionStarted })
   }
 
   private func makeConfiguration() -> ARWorldTrackingConfiguration {
@@ -311,15 +342,15 @@ final class ARCaptureManager: NSObject {
       if forceRestart {
         // Tracking restarts in a new world: a floor found before is in other coordinates.
         self.withCaptureLock { self.floorTracker.reset() }
-        if !self.zoneGuideLocked {
+        if !self.withZoneLock({ self.zoneGuideLocked }) {
           self.resetZoneGuideNode()
         }
       }
 
       view.session.run(configuration, options: options)
-      self.sessionStarted = true
+      self.withZoneLock { self.sessionStarted = true }
       self.setTracking(state: "limited", reason: "Initializing tracking", code: "initializing")
-      self.emitStatus(durationSec: self.isRecording ? max(0, self.lastPoseTimestamp) : 0)
+      self.emitStatus(durationSec: self.currentDurationSec())
     }
   }
 
@@ -354,31 +385,38 @@ final class ARCaptureManager: NSObject {
   }
 
   func startRecording(safetySquare: Bool = true) throws {
-    guard sessionStarted else {
+    guard withZoneLock({ sessionStarted }) else {
       throw ARCaptureError.exportFailed("Start AR session before recording.")
     }
-    guard !isRecording else {
-      throw ARCaptureError.alreadyRecording
-    }
-
-    if zoneGuideNode == nil, let view = renderingView {
-      let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-      if let transform = findHorizontalPlaneTransform(at: center, in: view) {
-        placeZoneGuide(at: transform, in: view)
+    try withCaptureLock {
+      // The take before is still being saved: its files and its zone are not free yet.
+      guard !isRecording, !isSaving else {
+        throw ARCaptureError.alreadyRecording
       }
     }
 
-    guard let lockTransform = zoneGuideNode?.simdTransform else {
+    // The guide is placed if the user has not seen it yet, then locked where it is. This runs on
+    // the module queue, so the scene graph is changed under SceneKit's lock.
+    let view = renderingView
+    let locked: Bool = changingScene {
+      if zoneGuideNode == nil, let view, let frame = view.session.currentFrame,
+        let transform = findHorizontalPlaneTransform(in: frame, session: view.session) {
+        placeZoneGuide(at: transform, in: view, emit: false)
+      }
+      guard let lockTransform = zoneGuideNode?.simdTransform else {
+        return false
+      }
+      zoneGuideLocked = true
+      lockedZoneTransform = lockTransform
+      zoneGuideNode?.simdTransform = lockTransform
+      applyZoneGuideStyle(locked: true)
+      return true
+    }
+    guard locked else {
       throw ARCaptureError.exportFailed(
         "Aim at the surface until the AR zone appears, then tap Record."
       )
     }
-
-    zoneGuideLocked = true
-    lockedZoneTransform = lockTransform
-    safetySquareEnabled = safetySquare
-    zoneGuideNode?.simdTransform = lockTransform
-    applyZoneGuideStyle(locked: true)
 
     let newCaptureId = "capture_\(Self.captureIdFormatter.string(from: Date()))"
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -389,6 +427,7 @@ final class ARCaptureManager: NSObject {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
       try withCaptureLock {
         try depthRecorder.begin(in: directory)
+        safetySquareEnabled = safetySquare
         captureId = newCaptureId
         captureDirectory = directory
         outputURL = directory.appendingPathComponent("video.mp4")
@@ -421,6 +460,7 @@ final class ARCaptureManager: NSObject {
       guard let captureDirectory, let outputURL else {
         throw ARCaptureError.exportFailed("Capture directory is missing.")
       }
+      isSaving = true
       return RecordedTake(
         captureId: captureId,
         directory: captureDirectory,
@@ -431,9 +471,13 @@ final class ARCaptureManager: NSObject {
       )
     }
 
-    // Whatever happens below, the next take starts with a free zone guide. The deferred call runs
-    // after saveTake, which still reads the locked zone for metadata.json.
-    defer { unlockZoneGuide() }
+    // Whatever happens below, the next take starts with a free zone guide, and only once this one
+    // is saved. The deferred block runs after saveTake, which still reads the locked zone for
+    // metadata.json.
+    defer {
+      unlockZoneGuide()
+      withCaptureLock { isSaving = false }
+    }
 
     do {
       return try saveTake(take)
@@ -569,9 +613,11 @@ final class ARCaptureManager: NSObject {
   }
 
   private func unlockZoneGuide() {
-    zoneGuideLocked = false
-    lockedZoneTransform = nil
-    applyZoneGuideStyle(locked: false)
+    changingScene {
+      zoneGuideLocked = false
+      lockedZoneTransform = nil
+      applyZoneGuideStyle(locked: false)
+    }
   }
 
   private var lastProcessedFrameTimestamp: TimeInterval = 0
@@ -640,7 +686,7 @@ final class ARCaptureManager: NSObject {
     let key = "\(name)|\(reason)"
     if key != lastTrackingStateKey {
       lastTrackingStateKey = key
-      emitStatus(durationSec: isRecording ? max(0, lastPoseTimestamp) : 0, force: true)
+      emitStatus(durationSec: currentDurationSec(), force: true)
     }
   }
 
@@ -720,7 +766,7 @@ final class ARCaptureManager: NSObject {
   }
 
   func currentStatus() -> [String: Any] {
-    statusPayload(durationSec: isRecording ? max(0, lastPoseTimestamp) : 0)
+    statusPayload(durationSec: currentDurationSec())
   }
 
   /// The status fields kept under the capture lock, read in one go. The zone metrics of a take are
@@ -758,74 +804,80 @@ final class ARCaptureManager: NSObject {
     var payload = lockedStatusPayload()
     payload["durationSec"] = durationSec
     payload["depthSupported"] = DepthRecorder.isSupported
-    if let center = zoneCenterPayload() {
+    let zone = withZoneLock {
+      (
+        center: zoneCenterPayload(), distance: distanceFromZoneCenterM,
+        locked: zoneGuideLocked, placed: zoneGuideNode != nil
+      )
+    }
+    if let center = zone.center {
       payload["zoneCenter"] = center
     }
-    if let distanceFromZoneCenterM {
-      payload["distanceFromZoneCenterM"] = distanceFromZoneCenterM
+    if let distance = zone.distance {
+      payload["distanceFromZoneCenterM"] = distance
     }
-    payload["zoneLocked"] = zoneGuideLocked
-    payload["zonePlaced"] = zoneGuideNode != nil
+    payload["zoneLocked"] = zone.locked
+    payload["zonePlaced"] = zone.placed
     return payload
   }
 
   private func emitStatus(durationSec: Double, force: Bool = false) {
     let now = CACurrentMediaTime()
-    if !force, now - lastStatusEmitTime < Self.statusEmitInterval {
-      return
+    let due = withZoneLock { () -> Bool in
+      if !force, now - lastStatusEmitTime < Self.statusEmitInterval {
+        return false
+      }
+      lastStatusEmitTime = now
+      return true
     }
-    lastStatusEmitTime = now
-    onStatusUpdate?(statusPayload(durationSec: durationSec))
+    if due {
+      onStatusUpdate?(statusPayload(durationSec: durationSec))
+    }
   }
 
+  /// Called on the main thread with the session.
   private func resetZoneGuideNode() {
-    zoneGuideNode?.removeFromParentNode()
-    zoneGuideNode = nil
-    distanceFromZoneCenterM = nil
+    changingScene {
+      zoneGuideNode?.removeFromParentNode()
+      zoneGuideNode = nil
+      distanceFromZoneCenterM = nil
+    }
   }
 
   private func updateDistanceFromZoneCenter(from frame: ARFrame) {
-    guard isRecording, let center = zoneCenterPayload(), center.count >= 3 else {
-      distanceFromZoneCenterM = nil
-      return
+    let recording = withCaptureLock { isRecording }
+    withZoneLock {
+      guard recording, let center = zoneCenterPayload(), center.count >= 3 else {
+        distanceFromZoneCenterM = nil
+        return
+      }
+      let camera = frame.camera.transform
+      let cameraX = Double(camera.columns.3.x)
+      let cameraZ = Double(camera.columns.3.z)
+      let deltaX = cameraX - center[0]
+      let deltaZ = cameraZ - center[2]
+      distanceFromZoneCenterM = hypot(deltaX, deltaZ)
     }
-
-    let camera = frame.camera.transform
-    let cameraX = Double(camera.columns.3.x)
-    let cameraZ = Double(camera.columns.3.z)
-    let deltaX = cameraX - center[0]
-    let deltaZ = cameraZ - center[2]
-    distanceFromZoneCenterM = hypot(deltaX, deltaZ)
   }
 
   private func updateZoneGuide(from frame: ARFrame?, in view: ARSCNView?) {
     guard let view, let frame else {
       return
     }
-    guard !zoneGuideLocked else {
+    let due = withZoneLock { !zoneGuideLocked && CACurrentMediaTime() - lastZoneGuideUpdate > 0.15 }
+    guard due, frame.camera.trackingState != .notAvailable else {
       return
     }
-
-    let now = CACurrentMediaTime()
-    guard now - lastZoneGuideUpdate > 0.15 else {
-      return
-    }
-
-    guard frame.camera.trackingState != .notAvailable else {
-      return
-    }
-
-    let center = CGPoint(x: view.bounds.midX, y: view.bounds.midY)
-    guard view.bounds.width > 1, view.bounds.height > 1 else {
-      return
-    }
-
-    if let transform = findHorizontalPlaneTransform(at: center, in: view) {
+    if let transform = findHorizontalPlaneTransform(in: frame, session: view.session) {
       placeZoneGuide(at: transform, in: view)
     }
   }
 
-  private func findHorizontalPlaneTransform(at point: CGPoint, in view: ARSCNView) -> simd_float4x4? {
+  /// The horizontal surface under the middle of the screen. The camera image fills the view
+  /// centred, so the middle of the screen is the middle of the image: the query is made from the
+  /// frame, without UIKit, and may run on any thread.
+  private func findHorizontalPlaneTransform(in frame: ARFrame, session: ARSession) -> simd_float4x4? {
+    let middle = CGPoint(x: 0.5, y: 0.5)
     let raycastTargets: [ARRaycastQuery.Target] = [
       .existingPlaneGeometry,
       .estimatedPlane,
@@ -833,10 +885,8 @@ final class ARCaptureManager: NSObject {
     ]
 
     for target in raycastTargets {
-      guard let query = view.raycastQuery(from: point, allowing: target, alignment: .horizontal) else {
-        continue
-      }
-      if let hit = view.session.raycast(query).first {
+      let query = frame.raycastQuery(from: middle, allowing: target, alignment: .horizontal)
+      if let hit = session.raycast(query).first {
         return hit.worldTransform
       }
     }
@@ -844,28 +894,31 @@ final class ARCaptureManager: NSObject {
     return nil
   }
 
-  private func placeZoneGuide(at transform: simd_float4x4, in view: ARSCNView) {
-    guard !zoneGuideLocked else {
-      return
+  /// On the render thread, or off it inside changingScene. `emit` sends the new status at once.
+  private func placeZoneGuide(at transform: simd_float4x4, in view: ARSCNView, emit: Bool = true) {
+    let placed = withZoneLock { () -> Bool in
+      guard !zoneGuideLocked else {
+        return false
+      }
+      lastZoneGuideUpdate = CACurrentMediaTime()
+      if zoneGuideNode == nil {
+        zoneGuideNode = Self.makeZoneGuideNode(size: CaptureZoneAnalyzer.mapZoneMaxM)
+        view.scene.rootNode.addChildNode(zoneGuideNode!)
+        applyZoneGuideStyle(locked: zoneGuideLocked)
+      } else if zoneGuideNode?.parent == nil {
+        view.scene.rootNode.addChildNode(zoneGuideNode!)
+      }
+      zoneGuideNode?.simdTransform = transform
+      zoneGuideNode?.isHidden = false
+      return true
     }
-
-    lastZoneGuideUpdate = CACurrentMediaTime()
-
-    if zoneGuideNode == nil {
-      zoneGuideNode = Self.makeZoneGuideNode(size: CaptureZoneAnalyzer.mapZoneMaxM)
-      view.scene.rootNode.addChildNode(zoneGuideNode!)
-      applyZoneGuideStyle(locked: zoneGuideLocked)
-    } else if zoneGuideNode?.parent == nil {
-      view.scene.rootNode.addChildNode(zoneGuideNode!)
+    if placed && emit {
+      emitStatus(durationSec: currentDurationSec(), force: true)
     }
-
-    zoneGuideNode?.simdTransform = transform
-    zoneGuideNode?.isHidden = false
-    emitStatus(durationSec: isRecording ? max(0, lastPoseTimestamp) : 0, force: true)
   }
 
   private func zoneCenterPayload() -> [Double]? {
-    guard let transform = lockedZoneTransform ?? zoneGuideNode?.simdTransform else {
+    guard let transform = withZoneLock({ lockedZoneTransform ?? zoneGuideNode?.simdTransform }) else {
       return nil
     }
     let center = transform * simd_float4(0, 0, 0, 1)
@@ -873,7 +926,10 @@ final class ARCaptureManager: NSObject {
   }
 
   private func zoneAnchorPayload() -> [String: Any]? {
-    guard let transform = lockedZoneTransform ?? zoneGuideNode?.simdTransform else {
+    let (transform, lockedAtStart) = withZoneLock {
+      (lockedZoneTransform ?? zoneGuideNode?.simdTransform, lockedZoneTransform != nil)
+    }
+    guard let transform else {
       return nil
     }
     let center = transform * simd_float4(0, 0, 0, 1)
@@ -882,7 +938,7 @@ final class ARCaptureManager: NSObject {
       "center": [Double(center.x), Double(center.y), Double(center.z)],
       "transform": Self.transformToRowMajor(transform),
       "source": "arkit_raycast",
-      "locked_at_recording_start": lockedZoneTransform != nil,
+      "locked_at_recording_start": lockedAtStart,
     ]
   }
 

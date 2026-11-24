@@ -2,16 +2,18 @@
 
 Mobile capture client for **A System for Creating 3D Game Maps from Video**.
 
-Records a bounded surface patch on a LiDAR phone, checks it, and sends it to the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) service, which builds the map. Canonical product requirements live in the diploma blueprint / TZ (Russian); this README matches those contracts in English.
+Records a bounded surface patch on a LiDAR phone, checks it, and sends it to the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) service, which builds the map. The product requirements and the service documentation are in the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) repository; this README follows those contracts.
+
+**For reviewers:** there is no APK, because the app is iOS only. Every CI run keeps an `ios-simulator-app` artifact (the app compiled for the iOS Simulator) and the JavaScript bundle `ios-js-bundle`. The main scenarios are shown in the video that comes with the submission. The web client's front-end documentation is [docs/frontend.md](https://github.com/KalashnikovKV/nvc-walk/blob/main/docs/frontend.md). Node.js version: 22.
 
 ## Role in the system
 
 - **Scan**: record a spot of about 80×80 cm, check the take on the phone (preflight), keep it in **My maps**.
 - **Build map**: the phone zips the capture (`video.mp4`, `poses.json`, `metadata.json`, LiDAR depth) and uploads it; My maps shows *Sending N% → Queued → Building → Ready* or *Failed* with the reason.
-- **Use on a computer**: the sign-in page of the web client (`nvc-walk`) shows a QR code and an 8-character code. The app scans the code (or the user types it), shows which browser asks and approves it. That browser then sees this phone's maps. **Settings → Connected computers** lists and disconnects them.
+- **Use on a computer**: the sign-in page of the web client ([`nvc-walk`](https://github.com/KalashnikovKV/nvc-walk)) shows a QR code and an 8-character code. The app scans the code (or the user types it), shows which browser asks and approves it. That browser then sees this phone's maps. **Settings → Connected computers** lists and disconnects them.
 - There are no accounts: the phone registers once and keeps its device key in the iOS Keychain (this device only).
 
-Acceptance platform: **iOS / iPadOS + LiDAR**. The web client shows, walks and downloads the maps.
+Acceptance platform: **iPhone with LiDAR** (iOS). The web client shows, walks and downloads the maps.
 
 ## Stack
 
@@ -20,12 +22,12 @@ Acceptance platform: **iOS / iPadOS + LiDAR**. The web client shows, walks and d
 - `expo-camera` (QR codes), `expo-secure-store` (device key), `expo-file-system` (upload with progress)
 - Native module **`expo-nvc-capture`**
   - iOS: **ARKit** + AVAssetWriter (+ **LiDAR** depth on Pro devices) — **MVP acceptance**; it also writes the capture zip straight from disk (`writeCaptureZip`: the video streamed and stored, the rest deflated, fixed entry dates), so a take never passes through JavaScript memory
-  - Android: **ARCore** (plumbing only; no metric depth, no capture zip; **not** diploma acceptance)
+  - Android: **ARCore** (plumbing only; no metric depth, no capture zip; **not** acceptance)
 
 ## Requirements
 
-- Node.js 20+
-- Xcode 16+ (physical iPhone / iPad with LiDAR for acceptance captures)
+- Node.js 22
+- Xcode 16+ (physical iPhone with LiDAR for acceptance captures)
 - Android Studio + ARCore device (optional / non-acceptance)
 - **Expo Go is not supported** — development build required
 - Simulator / browser: UI only, no AR recording
@@ -42,7 +44,7 @@ The device key goes with every request, so a release build refuses an address th
 
 ## Run on a phone
 
-Expo Go cannot load the AR module. Recording needs a development build installed on a physical iPhone or iPad; Metro only serves it JavaScript. The simulator shows the UI and does not record.
+Expo Go cannot load the AR module. Recording needs a development build installed on a physical iPhone; Metro only serves it JavaScript. The simulator shows the UI and does not record.
 
 Unlock the phone and connect it with a cable. In **Settings → Developer** the computer must be trusted.
 
@@ -90,10 +92,10 @@ In a second terminal, pass the phone's own name from `xcrun devicectl list devic
 
 ```bash
 xcrun devicectl list devices
-npx expo run:ios --device "iPhoneS"
+npx expo run:ios --device "<device name>"
 ```
 
-Replace `iPhoneS` with the **Name** column of the connected phone. A successful device build prints `Debug-iphoneos` (not `Debug-iphonesimulator`) and replaces the app already on the phone.
+Replace `<device name>` with the **Name** column of the connected phone. A successful device build prints `Debug-iphoneos` (not `Debug-iphonesimulator`) and replaces the app already on the phone.
 
 ### If the build succeeds and install fails with `InvalidHostID`
 
@@ -191,7 +193,7 @@ On LiDAR devices the bundle includes metric ARKit depth and a floor plane — nv
 
 Green AR rails show the target square; **Record** locks the zone (orange rails) and writes `zone_anchor` (`size_m` ≈ `0.8`).
 
-### How to shoot (TZ §4.3 / §5)
+### How to shoot
 
 - Hold phone **~0.5–0.8 m** above the surface (guidance, not a hard reject)
 - Orbit the patch; do not scan the whole room
@@ -201,7 +203,7 @@ Green AR rails show the target square; **Record** locks the zone (orange rails) 
 
 ## Preflight (in-app)
 
-Aligned with suitable / unsuitable input in the TZ:
+Aligned with the product requirements for suitable and unsuitable input:
 
 - Continuous clip **10–30 s** (hard cap 30 s); poses schema 1.0.0 valid
 - **path ≥ 0.28 m** — not a static take  
@@ -218,7 +220,7 @@ Documents/captures/<capture_id>/
 ├── video.mp4
 ├── poses.json
 ├── metadata.json
-└── depth/               # LiDAR (iPhone / iPad Pro) — required for acceptance material
+└── depth/               # LiDAR (iPhone Pro) — required for acceptance material
     ├── index.json
     ├── 000000.depth     # float32 LE, meters
     ├── 000000.conf      # uint8 confidence
@@ -249,20 +251,27 @@ Without LiDAR: `"depth": { "available": false }`.
 ```text
 nvc-capture/
 ├── src/
-│   ├── app/
-│   ├── hooks/
-│   ├── lib/              # preflight, zone constants (0.8 / 0.92), storage
-│   └── __tests__/
-└── modules/expo-nvc-capture/
+│   ├── App.tsx           app root: providers, error boundary, navigation, splash
+│   ├── navigation/       stack and tabs, screen names, route types
+│   ├── screens/          Scan, My maps, Settings, Use on a computer (one folder each)
+│   ├── components/       shared UI: buttons, capture overlay, result sheet, map card, tab bar
+│   ├── data/             service API, capture files and index, preflight, zone, map builds, pairing codes
+│   │   ├── hooks/        one logic hook per screen, capture session, theme
+│   │   └── types/        domain types
+│   ├── res/              colors, constants, English texts (locales/)
+│   └── utils/            small helpers used in several places
+├── modules/expo-nvc-capture/   native module: Swift ARKit recording, LiDAR depth, capture zip (ios/); JS wrapper (src/); Android plumbing (android/)
+└── __tests__/            mirrors src: components, data, navigation, res, screens, utils, fixtures
 ```
 
 ## Related docs
 
-- [poses.schema.json](../neuralVideoCartography/schemas/poses.schema.json)
-- [metadata.schema.json](../neuralVideoCartography/src/nvc/schemas/metadata.schema.json)
+- [poses.schema.json](https://github.com/KalashnikovKV/neuralVideoCartography/blob/main/schemas/poses.schema.json)
+- [metadata.schema.json](https://github.com/KalashnikovKV/neuralVideoCartography/blob/main/src/nvc/schemas/metadata.schema.json)
 
 ## Scope limits
 
-- **In:** LiDAR capture, zone lock, preflight, local bundle export  
-- **Not in this app:** cloud upload, 3D map preview, admin panel, game  
-- **Not diploma acceptance:** Android, simulator, browser recording  
+- **The app does:** record with ARKit and LiDAR, check the capture on the phone, send it to the NVC Maps service, follow the build in My maps, approve a computer's sign-in by QR code or typed code, manage connected computers.
+- **The app does not:** show a 3D map preview (the browser shows and walks the map), have accounts (the phone is identified by its device key), or run on Android as an acceptance platform.
+- **Devices:** iPhone only. `supportsTablet` is `false` in `app.json`, so an iPad runs the app in compatibility mode.
+- **Not acceptance:** Android, simulator, browser recording.

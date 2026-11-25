@@ -75,6 +75,40 @@ describe('SettingsScreen', () => {
     expect(write).toHaveBeenCalledWith(false);
   });
 
+  it('shows the switch as the next capture will use it when it cannot be saved', async () => {
+    read.mockResolvedValue(true);
+    write.mockRejectedValueOnce(new Error('disk full'));
+    await render(<SettingsScreen />);
+    const toggle = () => screen.getByLabelText('Safety square under the map');
+    await waitFor(() => expect(toggle().props.value).toBe(true));
+
+    await fireEvent(toggle(), 'valueChange', false);
+
+    await waitFor(() => expect(toggle().props.value).toBe(true));
+  });
+
+  it('explains a failed disconnect', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    list.mockResolvedValue([
+      {
+        id: 7,
+        browser: 'Chrome on macOS',
+        connected_at: new Date().toISOString(),
+        expires_at: 'x',
+      },
+    ]);
+    disconnect.mockRejectedValue(new Error("Can't reach the service."));
+    await render(<SettingsScreen />);
+    await waitFor(() => expect(screen.getByText('Chrome on macOS')).toBeTruthy());
+
+    await fireEvent.press(screen.getByLabelText('Disconnect Chrome on macOS'));
+    (alert.mock.calls[0][2] as AlertButtons).find((b) => b.text === 'Disconnect')?.onPress?.();
+
+    await waitFor(() =>
+      expect(alert).toHaveBeenCalledWith('Something went wrong', "Can't reach the service."),
+    );
+  });
+
   it('says when no computer is connected and offers to connect one', async () => {
     await render(<SettingsScreen />);
 

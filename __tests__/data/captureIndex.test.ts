@@ -83,6 +83,34 @@ function mockExistingCapture(capture: CaptureResult): void {
   });
 }
 
+/** index.json exists with this text; everything else stays as mocked before. */
+function mockIndex(text: string): void {
+  const info = getInfoAsync.getMockImplementation();
+  const read = readAsStringAsync.getMockImplementation();
+  getInfoAsync.mockImplementation(async (path: string) =>
+    path.endsWith('/captures/index.json') ? { exists: true, isDirectory: false } : info?.(path),
+  );
+  readAsStringAsync.mockImplementation(async (path: string) =>
+    path.endsWith('/captures/index.json') ? text : read?.(path),
+  );
+}
+
+function savedRecord(captureId: string, jobId: string): SavedCapture {
+  const directory = `/documents/captures/${captureId}`;
+  return {
+    ...makeCaptureResult({
+      captureId,
+      directory,
+      videoPath: `${directory}/video.mp4`,
+      posesPath: `${directory}/poses.json`,
+      metadataPath: `${directory}/metadata.json`,
+    }),
+    preflightOk: true,
+    savedAt: '2026-08-15T16:00:00.000Z',
+    jobId,
+  };
+}
+
 function makeIdentity(): Transform4x4 {
   return [
     [1, 0, 0, 0],
@@ -307,6 +335,44 @@ describe('capture index', () => {
     expect(written[0].captureId).toBe(CAPTURE_ID);
     expect(written[0]).not.toHaveProperty('jobId');
     await expect(clearCaptureJob('../x')).rejects.toThrow('Invalid capture id');
+  });
+
+  it.each(['{"captures": []}', '[{"captureId"'])(
+    'rebuilds an index that is not a list of captures from the disk: %s',
+    async (text) => {
+      mockExistingCapture(makeCaptureResult());
+      mockIndex(text);
+
+      const captures = await listCaptures();
+
+      expect(captures.map((capture) => capture.captureId)).toEqual([CAPTURE_ID]);
+      const written = JSON.parse(writeAsStringAsync.mock.calls.at(-1)[1]) as SavedCapture[];
+      expect(written.map((capture) => capture.captureId)).toEqual([CAPTURE_ID]);
+    },
+  );
+
+  it('forgets the job of one capture and keeps the job of the others', async () => {
+    const other = 'capture_2026-08-15_170000';
+    mockExistingCapture(makeCaptureResult());
+    mockIndex(
+      JSON.stringify([
+        savedRecord(CAPTURE_ID, 'job_0123456789ab'),
+        savedRecord(other, 'job_ba9876543210'),
+      ]),
+    );
+
+    await clearCaptureJob(CAPTURE_ID);
+
+    const written = JSON.parse(writeAsStringAsync.mock.calls.at(-1)[1]) as SavedCapture[];
+    const jobs = Object.fromEntries(written.map((capture) => [capture.captureId, capture.jobId]));
+    expect(jobs).toEqual({ [CAPTURE_ID]: undefined, [other]: 'job_ba9876543210' });
+  });
+
+  it('refuses to delete a capture it does not have', async () => {
+    mockExistingCapture(makeCaptureResult());
+
+    await expect(deleteCapture('capture_2026-01-01_000000')).rejects.toThrow('not found');
+    expect(deleteAsync).not.toHaveBeenCalled();
   });
 
   it('refuses a job id that is not one and drops a broken one from the index', async () => {

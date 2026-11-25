@@ -31,6 +31,13 @@ describe('safety square setting', () => {
     await expect(readSafetySquare()).resolves.toBe(false);
   });
 
+  it('stays on when the saved switch cannot be read', async () => {
+    getInfoAsync.mockResolvedValue({ exists: true });
+    readAsStringAsync.mockResolvedValue('not json');
+
+    await expect(readSafetySquare()).resolves.toBe(true);
+  });
+
   it('stores the switch for the next capture', async () => {
     writeAsStringAsync.mockResolvedValue(undefined);
 

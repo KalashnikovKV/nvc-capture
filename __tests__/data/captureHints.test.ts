@@ -48,4 +48,21 @@ describe('capture-hints', () => {
     expect(warning?.id).toBe('zone-too-large');
     expect(warning?.message).toContain(MAP_ZONE_LABEL);
   });
+
+  it('asks to walk around the spot when the take sees it from too few sides', () => {
+    const zone = {
+      pathLengthM: 1.5,
+      horizontalSpanXM: 0.5,
+      horizontalSpanZM: 0.4,
+      maxHorizontalSpanM: 0.5,
+      yawCoverageDeg: 45,
+    };
+
+    expect(
+      getLiveCaptureWarning(makeStatus({ isRecording: true, durationSec: 7, zone })),
+    ).not.toMatchObject({ id: 'yaw-limited' });
+    expect(
+      getLiveCaptureWarning(makeStatus({ isRecording: true, durationSec: 9, zone })),
+    ).toMatchObject({ id: 'yaw-limited', tone: 'warn' });
+  });
 });

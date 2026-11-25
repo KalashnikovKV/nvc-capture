@@ -26,6 +26,11 @@ describe('onboarding', () => {
     await expect(hasCompletedOnboarding()).resolves.toBe(true);
   });
 
+  it('shows the introduction again when the flag cannot be checked', async () => {
+    getInfoAsync.mockRejectedValue(new Error('disk unavailable'));
+    await expect(hasCompletedOnboarding()).resolves.toBe(false);
+  });
+
   it('writes completion flag', async () => {
     writeAsStringAsync.mockResolvedValue(undefined);
     await markOnboardingComplete();

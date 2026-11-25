@@ -1,4 +1,4 @@
-import type { CaptureStatusEvent } from 'expo-nvc-capture';
+import type { CaptureStatusEvent, TrackingReasonCode } from 'expo-nvc-capture';
 
 import {
   getActiveWizardStep,
@@ -6,6 +6,7 @@ import {
   getTrackingStatusLabel,
   getWizardStepIndex,
 } from '@/data/wizardSteps';
+import { t } from '@/res';
 
 function makeStatus(overrides: Partial<CaptureStatusEvent> = {}): CaptureStatusEvent {
   return {
@@ -44,6 +45,37 @@ describe('wizard-steps', () => {
       'No camera access',
     );
     expect(getTrackingStatusLabel('notAvailable').tone).toBe('error');
+  });
+
+  it.each([
+    ['initializing', 'wizard.hints.arInitializing'],
+    ['waiting_preview', 'wizard.hints.arInitializing'],
+    ['insufficient_features', 'wizard.hints.needTexture'],
+    ['excessive_motion', 'wizard.hints.tooFast'],
+    ['relocalizing', 'wizard.hints.findSurface'],
+  ] as const)('says what to do while AR is limited by %s', (reason, hint) => {
+    const status = makeStatus({ trackingState: 'limited', trackingReasonCode: reason });
+    expect(getStepHint('find-zone', status)).toBe(t(hint));
+  });
+
+  it('says what to do at each step', () => {
+    expect(getStepHint('find-zone', makeStatus())).toBe(t('wizard.hints.aimAtZone'));
+    expect(getStepHint('ready-to-record', makeStatus())).toBe(t('wizard.hints.readyToRecord'));
+    expect(getStepHint('recording', makeStatus({ isRecording: true, durationSec: 10 }))).toBe(
+      t('wizard.hints.canStop'),
+    );
+    expect(getStepHint('review', makeStatus())).toBe(t('wizard.hints.reviewing'));
+  });
+
+  it.each<[TrackingReasonCode | undefined, string]>([
+    ['initializing', 'AR starting'],
+    ['waiting_preview', 'AR starting'],
+    ['excessive_motion', 'Slow down'],
+    ['insufficient_features', 'Needs texture'],
+    ['relocalizing', 'AR recovering'],
+    [undefined, 'AR limited'],
+  ])('labels AR limited by %s', (reason, label) => {
+    expect(getTrackingStatusLabel('limited', reason)).toEqual({ label, tone: 'warn' });
   });
 
   it('uses reason codes for step hints', () => {

@@ -24,5 +24,7 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
   size?: ButtonSize;
   /** Text and outline colour of secondary and text buttons; the theme text colour by default. */
   color?: string;
+  /** The press is being answered: a spinner before the label, and no second press. */
+  busy?: boolean;
   style?: StyleProp<ViewStyle>;
 }

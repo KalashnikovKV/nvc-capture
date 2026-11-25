@@ -118,6 +118,30 @@ describe('SettingsScreen', () => {
     expect(mockNavigation.navigate).toHaveBeenCalledWith('connect_screen');
   });
 
+  it('spins Disconnect while the computer is signed out', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    list.mockResolvedValue([
+      {
+        id: 7,
+        browser: 'Chrome on macOS',
+        connected_at: new Date().toISOString(),
+        expires_at: 'x',
+      },
+    ]);
+    let answer = () => {};
+    disconnect.mockReturnValue(new Promise<void>((resolve) => (answer = resolve)));
+    await render(<SettingsScreen />);
+    const button = await screen.findByLabelText('Disconnect Chrome on macOS');
+
+    await fireEvent.press(button);
+    (alert.mock.calls[0][2] as AlertButtons).find((b) => b.text === 'Disconnect')?.onPress?.();
+
+    await waitFor(() => expect(button.props.accessibilityState.busy).toBe(true));
+    list.mockResolvedValue([]);
+    answer();
+    await waitFor(() => expect(screen.getByText('No computers are connected.')).toBeTruthy());
+  });
+
   it('lists connected computers and disconnects one after asking', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     list.mockResolvedValue([

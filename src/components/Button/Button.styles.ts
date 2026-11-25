@@ -4,9 +4,13 @@ import { Spacing, WizardColors } from '@/res';
 
 export const styles = StyleSheet.create({
   base: {
+    flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: Spacing.three,
+  },
+  spinner: {
+    marginRight: Spacing.two,
   },
   regular: {
     minHeight: 48,

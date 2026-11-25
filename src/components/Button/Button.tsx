@@ -1,4 +1,4 @@
-import { Pressable, Text } from 'react-native';
+import { ActivityIndicator, Pressable, Text } from 'react-native';
 
 import { useTheme } from '@/data/hooks';
 
@@ -11,20 +11,24 @@ export function Button({
   size = ButtonSize.Regular,
   color,
   disabled,
+  busy = false,
   style,
   accessibilityLabel,
   ...pressableProps
 }: ButtonProps) {
   const theme = useTheme();
   const tint = color ?? theme.text;
-  const isDisabled = Boolean(disabled);
+  // A busy button keeps its colour: it is working, not unavailable.
+  const isDimmed = Boolean(disabled) && !busy;
+  const isDisabled = Boolean(disabled) || busy;
   const isCompact = size === ButtonSize.Compact;
+  const labelColor = variant === ButtonVariant.Primary ? styles.labelPrimary.color : tint;
 
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={accessibilityLabel ?? label}
-      accessibilityState={{ disabled: isDisabled }}
+      accessibilityState={{ disabled: isDisabled, busy }}
       disabled={isDisabled}
       style={({ pressed }) => [
         styles.base,
@@ -32,16 +36,17 @@ export function Button({
         variant === ButtonVariant.Primary && styles.primary,
         variant === ButtonVariant.Secondary && [styles.secondary, { borderColor: tint }],
         variant === ButtonVariant.Text && styles.text,
-        isDisabled && styles.disabled,
+        isDimmed && styles.disabled,
         pressed && !isDisabled && styles.pressed,
         style,
       ]}
       {...pressableProps}>
+      {busy ? <ActivityIndicator size="small" color={labelColor} style={styles.spinner} /> : null}
       <Text
         style={[
           styles.label,
           isCompact ? styles.labelCompact : styles.labelRegular,
-          variant === ButtonVariant.Primary ? styles.labelPrimary : { color: tint },
+          { color: labelColor },
         ]}>
         {label}
       </Text>

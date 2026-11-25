@@ -15,6 +15,7 @@ export function MapsHeader({
   syncedAt,
   syncError,
   now,
+  isRefreshing,
   onRetry,
   onUseOnComputer,
 }: MapsHeaderProps) {
@@ -54,7 +55,12 @@ export function MapsHeader({
             { borderColor: theme.danger, backgroundColor: theme.backgroundElement },
           ]}>
           <ThemedText style={[styles.bannerText, { color: theme.danger }]}>{syncError}</ThemedText>
-          <Button label={t('common.retry')} variant={ButtonVariant.Text} onPress={onRetry} />
+          <Button
+            label={t('common.retry')}
+            variant={ButtonVariant.Text}
+            busy={isRefreshing}
+            onPress={onRetry}
+          />
         </View>
       ) : hasCaptures && syncedAt ? (
         <ThemedText type="small" themeColor="textSecondary">

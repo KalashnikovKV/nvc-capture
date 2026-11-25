@@ -1,4 +1,5 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react-native';
+import { StyleSheet } from 'react-native';
 
 import { Button, ButtonSize, ButtonVariant } from '@/components';
 
@@ -36,5 +37,17 @@ describe('Button', () => {
     await fireEvent.press(button);
     expect(onPress).not.toHaveBeenCalled();
     expect(button).toBeDisabled();
+  });
+
+  it('spins and takes no second press while its press is answered, in full colour', async () => {
+    const onPress = jest.fn();
+    await render(<Button label="Approve" busy onPress={onPress} />);
+
+    const button = screen.getByLabelText('Approve');
+    await fireEvent.press(button);
+    expect(onPress).not.toHaveBeenCalled();
+    expect(button.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(JSON.stringify(screen.toJSON())).toContain('"type":"ActivityIndicator"');
+    expect(StyleSheet.flatten(button.props.style).opacity).toBeUndefined();
   });
 });

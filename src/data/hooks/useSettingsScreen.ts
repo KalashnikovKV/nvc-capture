@@ -21,6 +21,7 @@ export function useSettingsScreen(): SettingsScreenState {
   const [computers, setComputers] = useState<Computer[] | null>(null);
   const [computersError, setComputersError] = useState<string | null>(null);
   const [isLoadingComputers, setIsLoadingComputers] = useState(false);
+  const [disconnectingId, setDisconnectingId] = useState<number | null>(null);
 
   useEffect(() => {
     void readSafetySquare().then(setSafetySquare);
@@ -60,11 +61,13 @@ export function useSettingsScreen(): SettingsScreenState {
       confirmLabel: t('settings.disconnect'),
       destructive: true,
       onConfirm: () => {
+        setDisconnectingId(computer.id);
         void disconnectComputer(computer.id)
           .then(loadComputers)
           .catch((error: unknown) => {
             Alert.alert(t('common.error'), errorMessage(error, t('settings.computersFailed')));
-          });
+          })
+          .finally(() => setDisconnectingId(null));
       },
     });
   };
@@ -74,6 +77,7 @@ export function useSettingsScreen(): SettingsScreenState {
     computers,
     computersError,
     isLoadingComputers,
+    disconnectingId,
     loadComputers,
     handleSafetySquareChange,
     handleDisconnect,

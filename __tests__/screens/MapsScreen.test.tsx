@@ -20,12 +20,14 @@ const mockScreenState = {
   syncError: null as string | null,
   now: Date.parse('2026-11-15T12:00:00Z'),
   isRefreshing: false,
+  workingCaptureIds: new Set<string>() as ReadonlySet<string>,
   refresh: jest.fn(async () => undefined),
   openConnect: jest.fn(),
   handleBuild: jest.fn(),
   handleCancelSending: jest.fn(),
   handleShare: jest.fn(),
   handleDelete: jest.fn(),
+  handleDeleteFromService: jest.fn(),
   handleScan: jest.fn(),
 };
 
@@ -99,6 +101,20 @@ describe('MapsScreen', () => {
     ).toBeTruthy();
     await fireEvent.press(screen.getByText('Try again'));
     expect(mockScreenState.refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it('spins Try again while the statuses are read again', async () => {
+    mockScreenState.captures = [makeCapture()];
+    mockScreenState.syncError = "Can't reach the service.";
+    mockScreenState.isRefreshing = true;
+
+    await render(<MapsScreen />);
+
+    expect(screen.getByLabelText('Try again').props.accessibilityState).toEqual({
+      disabled: true,
+      busy: true,
+    });
+    mockScreenState.isRefreshing = false;
   });
 
   it('opens Use on a computer from the header', async () => {

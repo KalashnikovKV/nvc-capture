@@ -64,6 +64,8 @@ export interface MapsScreenState {
   syncError: string | null;
   now: number;
   isRefreshing: boolean;
+  /** Captures whose card waits for a delete from the service or a share file. */
+  workingCaptureIds: ReadonlySet<string>;
   refresh: () => Promise<void>;
   openConnect: () => void;
   handleBuild: (capture: SavedCapture) => void;
@@ -81,6 +83,8 @@ export interface SettingsScreenState {
   computers: Computer[] | null;
   computersError: string | null;
   isLoadingComputers: boolean;
+  /** The computer being signed out, while its request runs. */
+  disconnectingId: number | null;
   loadComputers: () => Promise<void>;
   handleSafetySquareChange: (enabled: boolean) => void;
   handleDisconnect: (computer: Computer) => void;

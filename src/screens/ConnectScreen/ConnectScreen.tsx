@@ -88,7 +88,7 @@ export function ConnectScreen() {
               />
               <Button
                 label={isBusy ? t('connect.checking') : t('connect.continue')}
-                disabled={isBusy}
+                busy={isBusy}
                 onPress={connect.handleCodeSubmit}
               />
             </View>
@@ -107,7 +107,7 @@ export function ConnectScreen() {
               </Text>
               <Button
                 label={isBusy ? t('connect.approving') : t('connect.approve')}
-                disabled={isBusy}
+                busy={isBusy}
                 onPress={() => void connect.handleApprove()}
               />
               <Button

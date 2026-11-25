@@ -3,6 +3,8 @@ import type { CaptureStatus, SavedCapture } from '@/data';
 export interface CaptureCardProps {
   capture: SavedCapture;
   status: CaptureStatus;
+  /** A delete from the service or a share file is being made: ⋯ spins and waits. */
+  isWorking?: boolean;
   onBuild: (capture: SavedCapture) => void;
   onCancelSending: (capture: SavedCapture) => void;
   onUseOnComputer: () => void;

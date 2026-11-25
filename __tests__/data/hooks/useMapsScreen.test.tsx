@@ -285,6 +285,34 @@ describe('useMapsScreen', () => {
     expect(clearCaptureJob).toHaveBeenCalledWith(BUILT);
   });
 
+  it('marks the card as working while its delete or its share file runs', async () => {
+    let deleted = () => {};
+    mockDeleteJob.mockReturnValueOnce(new Promise<void>((resolve) => (deleted = resolve)));
+    let shared = () => {};
+    (captureRepository.shareCaptureBundle as jest.Mock).mockReturnValueOnce(
+      new Promise<void>((resolve) => (shared = resolve)),
+    );
+    const { result } = await renderHook(() => useMapsScreen());
+    await waitFor(() => expect(result.current.captures).toHaveLength(2));
+    const [built, fresh] = result.current.captures;
+
+    await act(async () => {
+      result.current.handleDeleteFromService(built, 'job_000000000001');
+    });
+    expect([...result.current.workingCaptureIds]).toEqual([BUILT]);
+
+    result.current.handleShare(fresh);
+    const share = (confirmAndShareCapture as jest.Mock).mock.calls.at(-1)[1];
+    await act(async () => {
+      void share(fresh);
+    });
+    expect([...result.current.workingCaptureIds].sort()).toEqual([BUILT, FRESH].sort());
+
+    await act(async () => deleted());
+    await act(async () => shared());
+    expect(result.current.workingCaptureIds.size).toBe(0);
+  });
+
   it('explains why the service did not delete a map', async () => {
     const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
     const busy = 'This map is being built. Delete it when the build has finished.';

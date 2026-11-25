@@ -31,6 +31,7 @@ export function MapsScreen() {
               syncedAt={maps.syncedAt}
               syncError={maps.syncError}
               now={maps.now}
+              isRefreshing={maps.isRefreshing}
               onRetry={() => void maps.refresh()}
               onUseOnComputer={maps.openConnect}
             />
@@ -50,6 +51,7 @@ export function MapsScreen() {
               onCancelSending={maps.handleCancelSending}
               onUseOnComputer={maps.openConnect}
               onScanAgain={maps.handleScan}
+              isWorking={maps.workingCaptureIds.has(item.captureId)}
               onShare={maps.handleShare}
               onDelete={maps.handleDelete}
               onDeleteFromService={maps.handleDeleteFromService}

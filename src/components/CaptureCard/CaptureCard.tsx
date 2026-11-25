@@ -1,4 +1,12 @@
-import { ActionSheetIOS, Alert, Platform, Pressable, Text, View } from 'react-native';
+import {
+  ActionSheetIOS,
+  ActivityIndicator,
+  Alert,
+  Platform,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 
 import { CaptureStatusKind, formatCaptureDateLabel } from '@/data';
 import { useColorScheme, useTheme } from '@/data/hooks';
@@ -17,6 +25,7 @@ import { CardAction } from './CardAction';
 export function CaptureCard({
   capture,
   status,
+  isWorking = false,
   onBuild,
   onCancelSending,
   onUseOnComputer,
@@ -35,7 +44,7 @@ export function CaptureCard({
   });
   const { label, tone, hint } = describeStatus(status);
   const [badgeBackground, badgeText] = TONE_COLORS[tone][isDark ? 'dark' : 'light'];
-  const isBusy = isSending(status);
+  const isBusy = isSending(status) || isWorking;
 
   const confirmDelete = () => {
     confirmAction({
@@ -112,15 +121,20 @@ export function CaptureCard({
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('maps.more', { title })}
+          accessibilityState={{ disabled: isBusy, busy: isWorking }}
           disabled={isBusy}
           hitSlop={6}
           onPress={openMoreActions}
           style={({ pressed }) => [
             styles.moreButton,
-            isBusy && styles.disabled,
+            isBusy && !isWorking && styles.disabled,
             pressed && styles.pressed,
           ]}>
-          <Text style={[styles.moreText, { color: theme.text }]}>⋯</Text>
+          {isWorking ? (
+            <ActivityIndicator size="small" color={theme.text} />
+          ) : (
+            <Text style={[styles.moreText, { color: theme.text }]}>⋯</Text>
+          )}
         </Pressable>
       </View>
 

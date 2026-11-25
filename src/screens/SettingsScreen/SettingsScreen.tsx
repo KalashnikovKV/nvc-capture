@@ -39,6 +39,7 @@ export function SettingsScreen() {
                 <Button
                   label={t('common.retry')}
                   variant={ButtonVariant.Text}
+                  busy={settings.isLoadingComputers}
                   onPress={() => void settings.loadComputers()}
                 />
               </View>
@@ -49,6 +50,7 @@ export function SettingsScreen() {
                 <ComputerRow
                   key={computer.id}
                   computer={computer}
+                  isDisconnecting={settings.disconnectingId === computer.id}
                   onDisconnect={settings.handleDisconnect}
                 />
               ))

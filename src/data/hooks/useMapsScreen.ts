@@ -28,6 +28,19 @@ export function useMapsScreen(): MapsScreenState {
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [isFocused, setIsFocused] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [workingCaptureIds, setWorkingCaptureIds] = useState<ReadonlySet<string>>(new Set());
+
+  /** The card of a capture spins while something it asked for runs: a delete, a share file. */
+  const whileWorking = useCallback(<T>(captureId: string, work: Promise<T>): Promise<T> => {
+    setWorkingCaptureIds((current) => new Set(current).add(captureId));
+    return work.finally(() =>
+      setWorkingCaptureIds((current) => {
+        const next = new Set(current);
+        next.delete(captureId);
+        return next;
+      }),
+    );
+  }, []);
 
   // A capture list that cannot be read keeps the one on screen; the next focus tries again.
   const loadCaptures = useCallback(async () => {
@@ -77,16 +90,17 @@ export function useMapsScreen(): MapsScreenState {
 
   const handleDeleteFromService = useCallback(
     (capture: SavedCapture, jobId: string) => {
-      void deleteFromService(capture, jobId)
-        .then(loadCaptures)
-        .catch((deleteError: unknown) => {
-          Alert.alert(
-            t('common.error'),
-            errorMessage(deleteError, t('maps.deleteFromServiceFailed')),
-          );
-        });
+      void whileWorking(
+        capture.captureId,
+        deleteFromService(capture, jobId).then(loadCaptures),
+      ).catch((deleteError: unknown) => {
+        Alert.alert(
+          t('common.error'),
+          errorMessage(deleteError, t('maps.deleteFromServiceFailed')),
+        );
+      });
     },
-    [loadCaptures],
+    [loadCaptures, whileWorking],
   );
 
   return {
@@ -102,8 +116,11 @@ export function useMapsScreen(): MapsScreenState {
     openConnect: () => navigation.navigate(ScreenName.Connect),
     handleBuild: (capture) => void buildMap(capture),
     handleCancelSending: (capture) => cancelBuild(capture.captureId),
+    workingCaptureIds,
     handleShare: (capture) =>
-      confirmAndShareCapture(capture, (entry) => captureRepository.shareCaptureBundle(entry)),
+      confirmAndShareCapture(capture, (entry) =>
+        whileWorking(capture.captureId, captureRepository.shareCaptureBundle(entry)),
+      ),
     handleDelete,
     handleDeleteFromService,
     handleScan: () => navigation.navigate(ScreenName.Scan),

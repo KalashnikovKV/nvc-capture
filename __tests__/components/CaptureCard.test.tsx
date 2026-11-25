@@ -221,6 +221,30 @@ describe('CaptureCard', () => {
     }
   });
 
+  it('spins in place of ⋯ while a delete or a share file is made, and waits', async () => {
+    const sheet = jest.spyOn(ActionSheetIOS, 'showActionSheetWithOptions');
+    await render(
+      <CaptureCard
+        capture={makeCapture()}
+        status={{ kind: 'success', jobId: 'job_000000000001' }}
+        isWorking
+        onBuild={jest.fn()}
+        onCancelSending={jest.fn()}
+        onUseOnComputer={jest.fn()}
+        onScanAgain={jest.fn()}
+        onShare={jest.fn()}
+        onDelete={jest.fn()}
+        onDeleteFromService={jest.fn()}
+      />,
+    );
+
+    const more = screen.getByLabelText('More actions for 6 Oct, 14:59');
+    expect(more.props.accessibilityState).toEqual({ disabled: true, busy: true });
+    expect(screen.queryByText('⋯')).toBeNull();
+    await fireEvent.press(more);
+    expect(sheet).not.toHaveBeenCalled();
+  });
+
   it('uses an alert as the ⋯ menu on Android', async () => {
     const original = Platform.OS;
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'android' });

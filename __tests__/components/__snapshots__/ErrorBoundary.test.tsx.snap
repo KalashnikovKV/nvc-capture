@@ -42,7 +42,7 @@ exports[`ErrorBoundary shows the failure and restores the screen after retry 1`]
     accessibilityRole="button"
     accessibilityState={
       {
-        "busy": undefined,
+        "busy": false,
         "checked": undefined,
         "disabled": false,
         "expanded": undefined,
@@ -73,6 +73,7 @@ exports[`ErrorBoundary shows the failure and restores the screen after retry 1`]
       [
         {
           "alignItems": "center",
+          "flexDirection": "row",
           "justifyContent": "center",
           "paddingHorizontal": 16,
         },

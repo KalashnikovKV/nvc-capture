@@ -26,7 +26,10 @@ jest.mock('@/screens', () => {
 
 jest.mock('@/components/AnimatedSplashOverlay', () => ({ AnimatedSplashOverlay: () => null }));
 
-jest.mock('react-native-safe-area-context', () => require('react-native-safe-area-context/jest/mock').default);
+jest.mock(
+  'react-native-safe-area-context',
+  () => require('react-native-safe-area-context/jest/mock').default,
+);
 
 afterEach(async () => {
   await cleanup();

@@ -21,10 +21,9 @@ const ExpoNvcCaptureModule = {
     trackingReason: 'Web platform is not supported',
     trackingReasonCode: 'unavailable',
   }),
-  addListener: (
-    _eventName: 'onStatusUpdate',
-    _listener: (event: CaptureStatusEvent) => void,
-  ) => ({ remove: () => undefined }),
+  addListener: (_eventName: 'onStatusUpdate', _listener: (event: CaptureStatusEvent) => void) => ({
+    remove: () => undefined,
+  }),
   removeAllListeners: (_eventName?: 'onStatusUpdate') => undefined,
 };
 

@@ -80,7 +80,10 @@ async function loadJobs(): Promise<void> {
       syncError: null,
     }));
   } catch (error) {
-    buildsStore.set((current) => ({ ...current, syncError: errorMessage(error, t('common.error')) }));
+    buildsStore.set((current) => ({
+      ...current,
+      syncError: errorMessage(error, t('common.error')),
+    }));
   }
 }
 

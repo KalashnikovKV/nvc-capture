@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { ExpoNvcCaptureModule, type CaptureResult, type CaptureStatusEvent } from 'expo-nvc-capture';
+import {
+  ExpoNvcCaptureModule,
+  type CaptureResult,
+  type CaptureStatusEvent,
+} from 'expo-nvc-capture';
 
 import { shouldTriggerAutoStop } from '@/data';
 
@@ -44,9 +48,7 @@ export function useCaptureSession(options: UseCaptureSessionOptions = {}): Captu
 
     const subscription = ExpoNvcCaptureModule.addListener('onStatusUpdate', (event) => {
       // The preview reports ten times a second; the screen renders only when something changed.
-      setStatus((current) =>
-        JSON.stringify(current) === JSON.stringify(event) ? current : event,
-      );
+      setStatus((current) => (JSON.stringify(current) === JSON.stringify(event) ? current : event));
       if (event.trackingState !== 'notAvailable') {
         setIsReady(true);
       }

@@ -6,7 +6,14 @@ describe('poses', () => {
     const frame = makePoseFrame(0, 0, 0);
     const negative = makePosesDocument([{ timestamp_sec: -1, transform: frame.transform }]);
     const broken = makePosesDocument([
-      { timestamp_sec: 0, transform: [[1, 0, 0], [0, 1, 0], [0, 0, 1]] as never },
+      {
+        timestamp_sec: 0,
+        transform: [
+          [1, 0, 0],
+          [0, 1, 0],
+          [0, 0, 1],
+        ] as never,
+      },
     ]);
     expect(isPosesDocument(makePosesDocument([frame]))).toBe(true);
     expect(isPosesDocument(negative)).toBe(false);

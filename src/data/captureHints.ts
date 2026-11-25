@@ -53,7 +53,10 @@ export function getLiveCaptureWarning(status: CaptureStatusEvent): CaptureWarnin
       };
     }
 
-    if (duration >= FEW_SIDES_AFTER_SEC && getYawLimitStatus(zone.yawCoverageDeg) !== ZoneLimit.Ok) {
+    if (
+      duration >= FEW_SIDES_AFTER_SEC &&
+      getYawLimitStatus(zone.yawCoverageDeg) !== ZoneLimit.Ok
+    ) {
       return {
         id: 'yaw-limited',
         message: t('hints.yawLimited'),

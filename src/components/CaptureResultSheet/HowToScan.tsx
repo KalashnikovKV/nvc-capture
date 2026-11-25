@@ -11,7 +11,10 @@ export function HowToScan({ colors }: HowToScanProps) {
 
   return (
     <View
-      style={[styles.howTo, { backgroundColor: colors.rowBackground, borderColor: colors.rowBorder }]}>
+      style={[
+        styles.howTo,
+        { backgroundColor: colors.rowBackground, borderColor: colors.rowBorder },
+      ]}>
       <Text accessibilityRole="header" style={[styles.howToTitle, { color: colors.title }]}>
         {t('result.howToTitle')}
       </Text>

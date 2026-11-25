@@ -214,7 +214,9 @@ describe('calls', () => {
   });
 
   it('lists and disconnects computers', async () => {
-    const computers = [{ id: 7, browser: 'Firefox on Windows', connected_at: 'a', expires_at: 'b' }];
+    const computers = [
+      { id: 7, browser: 'Firefox on Windows', connected_at: 'a', expires_at: 'b' },
+    ];
     fetchMock.mockResolvedValueOnce(answer(200, computers)).mockResolvedValueOnce(answer(204));
 
     await expect(listComputers()).resolves.toEqual(computers);
@@ -258,7 +260,8 @@ describe('calls', () => {
   it('passes on the reason the service gives', async () => {
     fetchMock.mockResolvedValue(
       answer(404, {
-        detail: 'This code is wrong or has expired. Refresh the page on the computer and try again.',
+        detail:
+          'This code is wrong or has expired. Refresh the page on the computer and try again.',
       }),
     );
 
@@ -308,7 +311,10 @@ describe('calls', () => {
 
 describe('error answers', () => {
   it.each([
-    ['{"detail":"Send either the QR code or the typed code."}', 'Send either the QR code or the typed code.'],
+    [
+      '{"detail":"Send either the QR code or the typed code."}',
+      'Send either the QR code or the typed code.',
+    ],
     [
       '{"detail":{"missing":["video"],"message":"The capture is missing: video."}}',
       'The capture is missing: video.',
@@ -333,12 +339,14 @@ describe('error answers', () => {
 describe('uploadCapture', () => {
   it('sends the zip as the multipart field bundle and reports progress', async () => {
     const job = { id: 'job_000000000002', status: 'queued', created_at: 'now' };
-    upload.mockImplementation(async (_url: string, options: { onProgress: (p: object) => void }) => {
-      options.onProgress({ bytesSent: 0, totalBytes: 0 });
-      options.onProgress({ bytesSent: 50, totalBytes: 200 });
-      options.onProgress({ bytesSent: 260, totalBytes: 200 });
-      return { status: 201, body: JSON.stringify(job), headers: {} };
-    });
+    upload.mockImplementation(
+      async (_url: string, options: { onProgress: (p: object) => void }) => {
+        options.onProgress({ bytesSent: 0, totalBytes: 0 });
+        options.onProgress({ bytesSent: 50, totalBytes: 200 });
+        options.onProgress({ bytesSent: 260, totalBytes: 200 });
+        return { status: 201, body: JSON.stringify(job), headers: {} };
+      },
+    );
     const progress = jest.fn();
 
     const handle = await uploadCapture('file:///cache/uploads/capture.zip', progress);
@@ -369,7 +377,11 @@ describe('uploadCapture', () => {
     const tooBig = await uploadCapture('file:///a.zip', jest.fn());
     await expect(tooBig.done).rejects.toThrow('The capture file is larger than 400 MB.');
 
-    upload.mockResolvedValueOnce({ status: 401, body: '{"detail":"Unknown device."}', headers: {} });
+    upload.mockResolvedValueOnce({
+      status: 401,
+      body: '{"detail":"Unknown device."}',
+      headers: {},
+    });
     const unknown = await uploadCapture('file:///a.zip', jest.fn());
     await expect(unknown.done).rejects.toThrow('Unknown device.');
     expect(deleteItem).toHaveBeenCalled();

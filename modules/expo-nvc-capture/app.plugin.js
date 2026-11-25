@@ -1,8 +1,4 @@
-const {
-  withInfoPlist,
-  withAndroidManifest,
-  AndroidConfig,
-} = require('expo/config-plugins');
+const { withInfoPlist, withAndroidManifest, AndroidConfig } = require('expo/config-plugins');
 
 // Used only when the app sets no text of its own: the app also uses the camera for QR codes.
 const CAMERA_USAGE =

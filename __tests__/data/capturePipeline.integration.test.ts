@@ -90,8 +90,10 @@ const DIRECTORY = `/documents/captures/${CAPTURE_ID}`;
 function orbitPoses() {
   const frames = [];
   for (let index = 0; index <= 30; index += 1) {
-    const radians = ((index * 30) * Math.PI) / 180;
-    frames.push(makePoseFrame(index * 0.4, 0.15 * Math.sin(radians), 0.15 * Math.cos(radians), index * 30));
+    const radians = (index * 30 * Math.PI) / 180;
+    frames.push(
+      makePoseFrame(index * 0.4, 0.15 * Math.sin(radians), 0.15 * Math.cos(radians), index * 30),
+    );
   }
   return makePosesDocument(frames);
 }

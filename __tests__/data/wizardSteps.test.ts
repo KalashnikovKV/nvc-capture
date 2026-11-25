@@ -20,9 +20,9 @@ function makeStatus(overrides: Partial<CaptureStatusEvent> = {}): CaptureStatusE
 describe('wizard-steps', () => {
   it('derives wizard step from status', () => {
     expect(getActiveWizardStep(makeStatus({ zonePlaced: false }), false)).toBe('find-zone');
-    expect(getActiveWizardStep(makeStatus({ trackingState: 'normal', zonePlaced: true }), false)).toBe(
-      'ready-to-record',
-    );
+    expect(
+      getActiveWizardStep(makeStatus({ trackingState: 'normal', zonePlaced: true }), false),
+    ).toBe('ready-to-record');
     expect(getActiveWizardStep(makeStatus({ isRecording: true }), false)).toBe('recording');
     expect(getActiveWizardStep(makeStatus(), true)).toBe('review');
   });

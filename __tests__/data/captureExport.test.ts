@@ -1,11 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 import * as Sharing from 'expo-sharing';
 
-import {
-  clearUploadLeftovers,
-  shareCaptureBundle,
-  writeUploadZip,
-} from '@/data/captureExport';
+import { clearUploadLeftovers, shareCaptureBundle, writeUploadZip } from '@/data/captureExport';
 import { ExpoNvcCaptureModule, type CaptureResult } from 'expo-nvc-capture';
 
 jest.mock('expo-file-system/legacy', () => ({
@@ -122,7 +118,9 @@ describe('capture zip', () => {
   });
 
   it('refuses a capture without its video or camera poses', async () => {
-    getInfoAsync.mockImplementation(async (path: string) => ({ exists: !path.endsWith('video.mp4') }));
+    getInfoAsync.mockImplementation(async (path: string) => ({
+      exists: !path.endsWith('video.mp4'),
+    }));
 
     await expect(writeUploadZip(makeCapture())).rejects.toThrow(/incomplete/);
     expect(writeCaptureZip).not.toHaveBeenCalled();
@@ -132,7 +130,9 @@ describe('capture zip', () => {
     withDepthIndex(JSON.stringify({ frames: [] }));
     writeCaptureZip.mockRejectedValue(new Error('The capture is too large to pack.'));
 
-    await expect(writeUploadZip(makeCapture())).rejects.toThrow('The capture is too large to pack.');
+    await expect(writeUploadZip(makeCapture())).rejects.toThrow(
+      'The capture is too large to pack.',
+    );
   });
 });
 
@@ -144,7 +144,11 @@ describe('shareCaptureBundle', () => {
 
     expect(deleteAsync).toHaveBeenCalledWith('/cache/old.zip', { idempotent: true });
     expect(deleteAsync).not.toHaveBeenCalledWith(`/cache/${CAPTURE_ID}.zip`, expect.anything());
-    expect(writeCaptureZip).toHaveBeenCalledWith(DIRECTORY, expect.any(Array), `/cache/${CAPTURE_ID}.zip`);
+    expect(writeCaptureZip).toHaveBeenCalledWith(
+      DIRECTORY,
+      expect.any(Array),
+      `/cache/${CAPTURE_ID}.zip`,
+    );
     expect(shareAsync).toHaveBeenCalledWith(`/cache/${CAPTURE_ID}.zip`, {
       dialogTitle: `Share ${CAPTURE_ID}`,
       mimeType: 'application/zip',

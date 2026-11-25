@@ -25,10 +25,7 @@ function horizontalForward(transform: Transform4x4): [number, number] {
   return [forwardX / length, forwardZ / length];
 }
 
-function angleBetween2D(
-  left: [number, number],
-  right: [number, number],
-): number {
+function angleBetween2D(left: [number, number], right: [number, number]): number {
   const dot = left[0] * right[0] + left[1] * right[1];
   const clamped = Math.max(-1, Math.min(1, dot));
   return (Math.acos(clamped) * 180) / Math.PI;

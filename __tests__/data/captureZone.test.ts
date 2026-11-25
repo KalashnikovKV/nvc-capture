@@ -36,10 +36,7 @@ describe('capture-zone', () => {
   });
 
   it('flags orbit, yaw, zone size and short duration issues', () => {
-    const tinyOrbit = analyzeCaptureZone([
-      makePoseFrame(0, 0, 0, 0),
-      makePoseFrame(1, 0.05, 0, 5),
-    ]);
+    const tinyOrbit = analyzeCaptureZone([makePoseFrame(0, 0, 0, 0), makePoseFrame(1, 0.05, 0, 5)]);
 
     const codes = validateCaptureZone(tinyOrbit, 5);
 
@@ -59,10 +56,7 @@ describe('capture-zone', () => {
   });
 
   it('formats summary and limit helpers', () => {
-    const metrics = analyzeCaptureZone([
-      makePoseFrame(0, 0, 0, 0),
-      makePoseFrame(1, 0.3, 0.1, 45),
-    ]);
+    const metrics = analyzeCaptureZone([makePoseFrame(0, 0, 0, 0), makePoseFrame(1, 0.3, 0.1, 45)]);
 
     expect(formatCaptureZoneSummary(metrics)).toMatch(/Area/);
     expect(getSpanLimitStatus(MAP_ZONE_MAX_M)).toBe('ok');

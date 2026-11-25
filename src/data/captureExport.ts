@@ -29,9 +29,7 @@ async function cleanStaleZipFiles(activeCaptureId: string): Promise<void> {
   await Promise.all(
     entries
       .filter((entry) => entry.endsWith('.zip') && entry !== `${activeCaptureId}.zip`)
-      .map((entry) =>
-        FileSystem.deleteAsync(`${cacheDirectory}${entry}`, { idempotent: true }),
-      ),
+      .map((entry) => FileSystem.deleteAsync(`${cacheDirectory}${entry}`, { idempotent: true })),
   );
 }
 
@@ -121,7 +119,9 @@ export async function clearUploadLeftovers(): Promise<void> {
   if (!FileSystem.cacheDirectory) {
     return;
   }
-  await FileSystem.deleteAsync(uploadFolder(), { idempotent: true }).catch((cleanError: unknown) => {
-    console.error('Could not clear old upload zips', cleanError);
-  });
+  await FileSystem.deleteAsync(uploadFolder(), { idempotent: true }).catch(
+    (cleanError: unknown) => {
+      console.error('Could not clear old upload zips', cleanError);
+    },
+  );
 }

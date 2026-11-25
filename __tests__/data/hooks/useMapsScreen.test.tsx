@@ -145,7 +145,10 @@ describe('useMapsScreen', () => {
       await Promise.resolve();
     });
     await waitFor(() => {
-      expect(result.current.statuses[BUILT]).toEqual({ kind: 'running', jobId: 'job_000000000001' });
+      expect(result.current.statuses[BUILT]).toEqual({
+        kind: 'running',
+        jobId: 'job_000000000001',
+      });
     });
     const callsBefore = mockListJobs.mock.calls.length;
 
@@ -154,7 +157,10 @@ describe('useMapsScreen', () => {
       jest.advanceTimersByTime(JOB_POLL_MS);
     });
     await waitFor(() => {
-      expect(result.current.statuses[BUILT]).toEqual({ kind: 'success', jobId: 'job_000000000001' });
+      expect(result.current.statuses[BUILT]).toEqual({
+        kind: 'success',
+        jobId: 'job_000000000001',
+      });
     });
     expect(mockListJobs.mock.calls.length).toBe(callsBefore + 1);
 
@@ -178,7 +184,9 @@ describe('useMapsScreen', () => {
     await act(async () => {
       result.current.handleBuild(result.current.captures[1]);
     });
-    await waitFor(() => expect(result.current.statuses[FRESH]).toEqual({ kind: 'sending', progress: 0 }));
+    await waitFor(() =>
+      expect(result.current.statuses[FRESH]).toEqual({ kind: 'sending', progress: 0 }),
+    );
     expect(writeUploadZip).toHaveBeenCalledWith(expect.objectContaining({ captureId: FRESH }));
 
     await act(async () => {

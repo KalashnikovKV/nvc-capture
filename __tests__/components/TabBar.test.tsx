@@ -25,7 +25,9 @@ function tabBarProps(index: number) {
   };
   const props = {
     state: { index, routes },
-    descriptors: Object.fromEntries(routes.map((route) => [route.key, { options: { title: titles[route.key] } }])),
+    descriptors: Object.fromEntries(
+      routes.map((route) => [route.key, { options: { title: titles[route.key] } }]),
+    ),
     navigation,
     insets: { top: 0, bottom: 34, left: 0, right: 0 },
   } as unknown as BottomTabBarProps;
@@ -56,7 +58,9 @@ describe('TabBar', () => {
 
     await fireEvent.press(screen.getByLabelText('Scan'));
     expect(navigation.navigate).toHaveBeenCalledTimes(1);
-    expect(navigation.emit).toHaveBeenCalledWith(expect.objectContaining({ type: 'tabPress', target: 'scan-key' }));
+    expect(navigation.emit).toHaveBeenCalledWith(
+      expect.objectContaining({ type: 'tabPress', target: 'scan-key' }),
+    );
   });
 
   it('disappears while a take is recorded', async () => {

@@ -56,9 +56,7 @@ describe('CaptureCard', () => {
     expect(screen.getByText('Not sent')).toBeTruthy();
     expect(screen.getByText('Build a map from this capture.')).toBeTruthy();
 
-    await fireEvent.press(
-      screen.getByLabelText('Build a map from the capture of 6 Oct, 14:59'),
-    );
+    await fireEvent.press(screen.getByLabelText('Build a map from the capture of 6 Oct, 14:59'));
     expect(handlers.onBuild).toHaveBeenCalledTimes(1);
   });
 
@@ -87,8 +85,16 @@ describe('CaptureCard', () => {
 
   it.each([
     [{ kind: 'preparing' } as CaptureStatus, 'Preparing…', null],
-    [{ kind: 'queued', jobId: 'job_000000000001' } as CaptureStatus, 'Queued', 'Waiting for the build to start.'],
-    [{ kind: 'running', jobId: 'job_000000000001' } as CaptureStatus, 'Building', 'The service is building the map.'],
+    [
+      { kind: 'queued', jobId: 'job_000000000001' } as CaptureStatus,
+      'Queued',
+      'Waiting for the build to start.',
+    ],
+    [
+      { kind: 'running', jobId: 'job_000000000001' } as CaptureStatus,
+      'Building',
+      'The service is building the map.',
+    ],
     [{ kind: 'unknown', jobId: 'job_000000000001' } as CaptureStatus, 'Status unknown', null],
   ])('shows %j without an action button', async (status, label, hint) => {
     await renderCard(status);

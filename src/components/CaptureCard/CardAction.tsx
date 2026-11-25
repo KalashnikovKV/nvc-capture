@@ -37,7 +37,11 @@ export function CardAction({
       );
     case CaptureStatusKind.Success:
       return (
-        <Button label={t('maps.useOnComputer')} size={ButtonSize.Compact} onPress={onUseOnComputer} />
+        <Button
+          label={t('maps.useOnComputer')}
+          size={ButtonSize.Compact}
+          onPress={onUseOnComputer}
+        />
       );
     case CaptureStatusKind.Fail:
       return (

@@ -2,7 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { ScanScreen } from '@/screens';
-import { ExpoNvcCaptureModule, type CaptureResult, type CaptureStatusEvent } from 'expo-nvc-capture';
+import {
+  ExpoNvcCaptureModule,
+  type CaptureResult,
+  type CaptureStatusEvent,
+} from 'expo-nvc-capture';
 import { makePoseFrame, makePosesDocument } from '../fixtures/poses';
 
 type MemoryStore = {
@@ -168,7 +172,12 @@ function orbitPoses(durationSec: number) {
   for (let index = 0; index <= steps; index += 1) {
     const radians = (index * (360 / steps) * Math.PI) / 180;
     frames.push(
-      makePoseFrame(index * stepSec, 0.15 * Math.sin(radians), 0.15 * Math.cos(radians), index * (360 / steps)),
+      makePoseFrame(
+        index * stepSec,
+        0.15 * Math.sin(radians),
+        0.15 * Math.cos(radians),
+        index * (360 / steps),
+      ),
     );
   }
   return makePosesDocument(frames);

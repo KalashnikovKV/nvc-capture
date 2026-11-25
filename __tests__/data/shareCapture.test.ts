@@ -40,7 +40,9 @@ describe('confirmAndShareCapture', () => {
   });
 
   it('explains a failed share', async () => {
-    const share = jest.fn().mockRejectedValue(new Error('Sharing is not available on this device.'));
+    const share = jest
+      .fn()
+      .mockRejectedValue(new Error('Sharing is not available on this device.'));
 
     confirmAndShareCapture(capture, share);
     const [, , buttons] = (Alert.alert as jest.Mock).mock.calls[0];

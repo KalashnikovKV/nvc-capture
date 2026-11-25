@@ -93,7 +93,12 @@ describe('SettingsScreen', () => {
         connected_at: new Date(Date.now() - 2 * 3600 * 1000).toISOString(),
         expires_at: '2026-11-22T12:00:00Z',
       },
-      { id: 8, browser: null, connected_at: new Date().toISOString(), expires_at: '2026-11-22T12:00:00Z' },
+      {
+        id: 8,
+        browser: null,
+        connected_at: new Date().toISOString(),
+        expires_at: '2026-11-22T12:00:00Z',
+      },
     ]);
     disconnect.mockResolvedValue(undefined);
 
@@ -115,7 +120,9 @@ describe('SettingsScreen', () => {
   });
 
   it('explains a failed list and loads it again on request', async () => {
-    list.mockRejectedValueOnce(new Error('The service address is not set in this build of the app.'));
+    list.mockRejectedValueOnce(
+      new Error('The service address is not set in this build of the app.'),
+    );
 
     await render(<SettingsScreen />);
 

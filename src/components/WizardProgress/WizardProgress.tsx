@@ -20,12 +20,7 @@ export function WizardProgress({ activeStep }: WizardProgressProps) {
               {index > 0 ? (
                 <View style={[styles.connector, isDone && styles.connectorDone]} />
               ) : null}
-              <View
-                style={[
-                  styles.dot,
-                  isDone && styles.dotDone,
-                  isActive && styles.dotActive,
-                ]}>
+              <View style={[styles.dot, isDone && styles.dotDone, isActive && styles.dotActive]}>
                 {isDone ? (
                   <Text style={styles.checkmark}>✓</Text>
                 ) : (
@@ -36,11 +31,7 @@ export function WizardProgress({ activeStep }: WizardProgressProps) {
               </View>
               {index < WIZARD_STEPS.length - 1 ? (
                 <View
-                  style={[
-                    styles.connector,
-                    styles.connectorRight,
-                    isDone && styles.connectorDone,
-                  ]}
+                  style={[styles.connector, styles.connectorRight, isDone && styles.connectorDone]}
                 />
               ) : null}
             </View>

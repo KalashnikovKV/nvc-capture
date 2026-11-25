@@ -2,11 +2,7 @@ import * as FileSystem from 'expo-file-system/legacy';
 
 import { t, type PreflightCode } from '@/res';
 
-import {
-  analyzeCaptureZone,
-  formatCaptureZoneSummary,
-  validateCaptureZone,
-} from './captureZone';
+import { analyzeCaptureZone, formatCaptureZoneSummary, validateCaptureZone } from './captureZone';
 import {
   findMaxPoseGap,
   hasUniqueTimestamps,

@@ -9,7 +9,7 @@ Records a bounded surface patch on a LiDAR phone, checks it, and sends it to the
 ## Role in the system
 
 - **Scan**: record a spot of about 80×80 cm, check the take on the phone (preflight), keep it in **My maps**.
-- **Build map**: the phone zips the capture (`video.mp4`, `poses.json`, `metadata.json`, LiDAR depth) and uploads it; My maps shows *Sending N% → Queued → Building → Ready* or *Failed* with the reason.
+- **Build map**: the phone zips the capture (`video.mp4`, `poses.json`, `metadata.json`, LiDAR depth) and uploads it; My maps shows _Sending N% → Queued → Building → Ready_ or _Failed_ with the reason.
 - **Use on a computer**: the sign-in page of the web client ([`nvc-walk`](https://github.com/KalashnikovKV/nvc-walk)) shows a QR code and an 8-character code. The app scans the code (or the user types it), shows which browser asks and approves it. That browser then sees this phone's maps. **Settings → Connected computers** lists and disconnects them.
 - There are no accounts: the phone registers once and keeps its device key in the iOS Keychain (this device only).
 
@@ -146,14 +146,14 @@ __tests__/            components/, screens/, data/, data/hooks/, navigation/, re
 
 The suite guards the rules the phone owns: a take that is too short or too small is not a ready map and leaves no files on the phone, pose files must match schema 1.0.0 in Y-up meters, captures keep their maps when iOS moves the app folder, a 401 that does not come from the service keeps the device key, the zip refuses paths that leave the capture folder, camera permission failures stay on the permission screen, recording stops itself once at 30 seconds, and an uncaught render error can be retried.
 
-| Layer | What it drives | Tool |
-| --- | --- | --- |
-| Unit | Preflight, zone limits, permissions, copy | Jest |
-| Property and contract | Any pose track stays finite; zone issues match the numeric limits; only schema 1.0.0 round-trips | fast-check |
-| Component | Scan, My maps, Settings, Use on a computer, result sheet, map card, error boundary | React Native Testing Library |
-| Integration | Stop, real preflight, capture index, list; Build map with upload progress and job status | Jest, in-memory filesystem, mocked service |
-| Journey | Record, auto-stop at 30 s, ready sheet; short take asks for a reshoot | Same UI and hooks, native AR replaced by a test double |
-| Speed | A 4000-frame track is scored in under a second | Jest |
+| Layer                 | What it drives                                                                                   | Tool                                                   |
+| --------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| Unit                  | Preflight, zone limits, permissions, copy                                                        | Jest                                                   |
+| Property and contract | Any pose track stays finite; zone issues match the numeric limits; only schema 1.0.0 round-trips | fast-check                                             |
+| Component             | Scan, My maps, Settings, Use on a computer, result sheet, map card, error boundary               | React Native Testing Library                           |
+| Integration           | Stop, real preflight, capture index, list; Build map with upload progress and job status         | Jest, in-memory filesystem, mocked service             |
+| Journey               | Record, auto-stop at 30 s, ready sheet; short take asks for a reshoot                            | Same UI and hooks, native AR replaced by a test double |
+| Speed                 | A 4000-frame track is scored in under a second                                                   | Jest                                                   |
 
 ```bash
 npm test
@@ -175,13 +175,13 @@ The simulator app is unsigned. A build for a physical iPhone needs an Apple dist
 
 Default zone **80×80 cm** (configurable; larger = more compute). Metadata writes `"capture_mode": "map_zone"` (legacy `map_zone_1m` is not accepted as map-zone by nvc).
 
-1. Open **Scan**, wait until AR is ready  
-2. Aim at a floor / table / mock-up patch (~80×80 cm); no close-up faces  
-3. **Record** → slow orbit **10–30 s**, covering floor and zone edges  
-4. **Stop** (auto-stop at 30 s) → preflight  
+1. Open **Scan**, wait until AR is ready
+2. Aim at a floor / table / mock-up patch (~80×80 cm); no close-up faces
+3. **Record** → slow orbit **10–30 s**, covering floor and zone edges
+4. **Stop** (auto-stop at 30 s) → preflight
 5. **Build map** → My maps follows the build; **Use on a computer** opens it in the browser
 6. **⋯ → Delete from service** deletes a map with its capture and files from the service, after a confirmation; the capture stays on the phone and can be built again. **⋯ → Delete capture** removes it from the phone only. A map being built cannot be deleted until its build ends, and a computer signed in with the QR code cannot delete maps.
-7. Offline or for debugging: **⋯ → Share capture file** exports the same zip (AirDrop, Files) for the web client's *Add capture* dialog or a local run:
+7. Offline or for debugging: **⋯ → Share capture file** exports the same zip (AirDrop, Files) for the web client's _Add capture_ dialog or a local run:
 
 ```bash
 nvc build capture_YYYY-MM-DD_HHMMSS/video.mp4 \
@@ -207,10 +207,10 @@ Green AR rails show the target square; **Record** locks the zone (orange rails) 
 Aligned with the product requirements for suitable and unsuitable input:
 
 - Continuous clip **10–30 s** (hard cap 30 s); poses schema 1.0.0 valid
-- **path ≥ 0.28 m** — not a static take  
-- **yaw ≥ 90°**  
-- **horizontal span ≤ ~0.92 m**  
-- Tracking breaks / bad timestamps → fail closed, ask to reshoot  
+- **path ≥ 0.28 m** — not a static take
+- **yaw ≥ 90°**
+- **horizontal span ≤ ~0.92 m**
+- Tracking breaks / bad timestamps → fail closed, ask to reshoot
 
 Fail preflight rather than shipping a bad bundle into the pipeline.
 

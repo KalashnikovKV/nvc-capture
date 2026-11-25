@@ -133,9 +133,7 @@ describe('useScanScreen', () => {
     } as typeof mockSession.status;
 
     const warned = await renderHook(() => useScanScreen());
-    expect(warned.result.current.hint).toBe(
-      "Don't stand still — walk slowly around the spot",
-    );
+    expect(warned.result.current.hint).toBe("Don't stand still — walk slowly around the spot");
   });
 
   it('keeps the record button disabled until AR is available', async () => {

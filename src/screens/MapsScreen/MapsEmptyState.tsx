@@ -11,7 +11,11 @@ export function MapsEmptyState({ onScan }: MapsEmptyStateProps) {
   return (
     <View style={styles.emptyState}>
       <View style={styles.emptyIconCircle}>
-        <SymbolView name={{ ios: 'map', android: 'map' }} size={40} tintColor={WizardColors.accent} />
+        <SymbolView
+          name={{ ios: 'map', android: 'map' }}
+          size={40}
+          tintColor={WizardColors.accent}
+        />
       </View>
       <ThemedText type="subtitle" style={styles.emptyTitle}>
         {t('maps.emptyTitle')}

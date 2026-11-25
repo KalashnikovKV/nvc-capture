@@ -74,7 +74,9 @@ describe('MapsScreen', () => {
 
   it('lists captures with their build status and when it was checked', async () => {
     mockScreenState.captures = [makeCapture()];
-    mockScreenState.statuses = { 'capture_2026-10-06_145900': { kind: 'running', jobId: 'job_000000000001' } };
+    mockScreenState.statuses = {
+      'capture_2026-10-06_145900': { kind: 'running', jobId: 'job_000000000001' },
+    };
     mockScreenState.syncedAt = '2026-11-15T11:59:20Z';
 
     await render(<MapsScreen />);
@@ -87,7 +89,8 @@ describe('MapsScreen', () => {
 
   it('says when the service cannot be reached and retries on request', async () => {
     mockScreenState.captures = [makeCapture()];
-    mockScreenState.syncError = "Can't reach the service. Check the internet connection and try again.";
+    mockScreenState.syncError =
+      "Can't reach the service. Check the internet connection and try again.";
 
     await render(<MapsScreen />);
 

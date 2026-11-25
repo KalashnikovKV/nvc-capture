@@ -20,7 +20,9 @@ export function TabButton({ label, icon, isFocused, onPress, onLongPress }: TabB
       style={styles.hit}>
       <View style={[styles.tab, isFocused ? { backgroundColor: palette.activeBackground } : null]}>
         <SymbolView name={icon} size={20} tintColor={color} style={styles.icon} />
-        <Text style={[styles.label, { color }, isFocused ? styles.labelActive : null]}>{label}</Text>
+        <Text style={[styles.label, { color }, isFocused ? styles.labelActive : null]}>
+          {label}
+        </Text>
       </View>
     </Pressable>
   );

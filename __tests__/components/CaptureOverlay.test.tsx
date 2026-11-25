@@ -72,9 +72,7 @@ describe('CaptureOverlay while recording', () => {
     expect(screen.queryByText('Spot')).toBeNull();
     expect(screen.queryByText('Scan')).toBeNull();
     expect(screen.getByText('7 / 30 s')).toBeTruthy();
-    expect(
-      screen.getByLabelText('7 seconds recorded. A map needs 10 to 30 seconds.'),
-    ).toBeTruthy();
+    expect(screen.getByLabelText('7 seconds recorded. A map needs 10 to 30 seconds.')).toBeTruthy();
     expect(screen.getByText('Keep walking around the spot for 3 s more')).toBeTruthy();
 
     await fireEvent.press(screen.getByLabelText('Cancel the recording and discard this take'));

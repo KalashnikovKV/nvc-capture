@@ -153,7 +153,15 @@ export function useScanScreen(): ScanScreenState {
       setError(message);
       Alert.alert(t('common.error'), message);
     }
-  }, [cameraGranted, finishRecording, isReady, isSaving, setError, startRecording, status.isRecording]);
+  }, [
+    cameraGranted,
+    finishRecording,
+    isReady,
+    isSaving,
+    setError,
+    startRecording,
+    status.isRecording,
+  ]);
 
   const dismissResult = useCallback(() => {
     setResultVisible(false);

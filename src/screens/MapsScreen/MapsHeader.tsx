@@ -49,7 +49,10 @@ export function MapsHeader({
       {hasCaptures && syncError ? (
         <View
           accessibilityRole="alert"
-          style={[styles.banner, { borderColor: theme.danger, backgroundColor: theme.backgroundElement }]}>
+          style={[
+            styles.banner,
+            { borderColor: theme.danger, backgroundColor: theme.backgroundElement },
+          ]}>
           <ThemedText style={[styles.bannerText, { color: theme.danger }]}>{syncError}</ThemedText>
           <Button label={t('common.retry')} variant={ButtonVariant.Text} onPress={onRetry} />
         </View>

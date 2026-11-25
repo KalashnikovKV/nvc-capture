@@ -36,7 +36,11 @@ export async function finishCaptureRecording(
   if (!preflight.ok) {
     await deleteTakeFolder(take);
     return {
-      capture: { ...normalizeCaptureResult(take), preflightOk: false, savedAt: new Date().toISOString() },
+      capture: {
+        ...normalizeCaptureResult(take),
+        preflightOk: false,
+        savedAt: new Date().toISOString(),
+      },
       preflight,
     };
   }

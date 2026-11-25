@@ -69,7 +69,10 @@ export function ScanScreen() {
         onReshoot={scan.dismissResult}
       />
 
-      <OnboardingModal visible={scan.onboardingVisible} onComplete={scan.handleOnboardingComplete} />
+      <OnboardingModal
+        visible={scan.onboardingVisible}
+        onComplete={scan.handleOnboardingComplete}
+      />
     </View>
   );
 }

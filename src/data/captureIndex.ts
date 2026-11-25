@@ -9,14 +9,23 @@ import {
   normalizeCaptureResult,
 } from './captureRecords';
 import type { SavedCapture } from './types';
-import { CAPTURES_ROOT, captureFiles, ensureCapturesRoot, scanDiskCaptures } from './captureStorage';
+import {
+  CAPTURES_ROOT,
+  captureFiles,
+  ensureCapturesRoot,
+  scanDiskCaptures,
+} from './captureStorage';
 
 const INDEX_FILE = `${CAPTURES_ROOT}/index.json`;
 
 /** An indexed capture with its paths rebuilt from its id; the index may hold paths of an old install. */
 function withCurrentPaths(capture: SavedCapture): SavedCapture {
   const { depthIndexPath, ...files } = captureFiles(capture.captureId);
-  return { ...capture, ...files, depthIndexPath: capture.depthIndexPath ? depthIndexPath : undefined };
+  return {
+    ...capture,
+    ...files,
+    depthIndexPath: capture.depthIndexPath ? depthIndexPath : undefined,
+  };
 }
 
 async function readIndex(): Promise<SavedCapture[]> {

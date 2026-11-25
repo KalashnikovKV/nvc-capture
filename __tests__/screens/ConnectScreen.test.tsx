@@ -97,9 +97,7 @@ describe('ConnectScreen', () => {
     await waitFor(() => expect(screen.getByText('Computer connected')).toBeTruthy());
     expect(approve).toHaveBeenCalledWith({ qr: QR });
     expect(
-      screen.getByText(
-        'Chrome on macOS now shows your maps. You can disconnect it in Settings.',
-      ),
+      screen.getByText('Chrome on macOS now shows your maps. You can disconnect it in Settings.'),
     ).toBeTruthy();
 
     await fireEvent.press(screen.getByText('Done'));

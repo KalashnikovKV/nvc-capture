@@ -124,7 +124,10 @@ export function CaptureCard({
         </Pressable>
       </View>
 
-      <View style={styles.statusRow} accessible accessibilityLabel={hint ? `${label}. ${hint}` : label}>
+      <View
+        style={styles.statusRow}
+        accessible
+        accessibilityLabel={hint ? `${label}. ${hint}` : label}>
         <View style={[styles.statusBadge, { backgroundColor: badgeBackground }]}>
           <Text style={[styles.statusBadgeText, { color: badgeText }]}>{label}</Text>
         </View>

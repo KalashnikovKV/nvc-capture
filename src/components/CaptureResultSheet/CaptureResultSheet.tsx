@@ -70,7 +70,11 @@ export function CaptureResultSheet({
                 })}
                 colors={colors}
               />
-              <MetricRow label={t('result.poses')} value={String(capture.poseCount)} colors={colors} />
+              <MetricRow
+                label={t('result.poses')}
+                value={String(capture.poseCount)}
+                colors={colors}
+              />
               <MetricRow
                 label={t('result.depth')}
                 value={
@@ -94,10 +98,15 @@ export function CaptureResultSheet({
                 <View
                   style={[
                     styles.errorBox,
-                    { backgroundColor: colors.errorBoxBackground, borderColor: colors.errorBoxBorder },
+                    {
+                      backgroundColor: colors.errorBoxBackground,
+                      borderColor: colors.errorBoxBorder,
+                    },
                   ]}>
                   {preflight.issues.map((issue) => (
-                    <Text key={issue.code} style={[styles.errorText, { color: colors.errorBoxText }]}>
+                    <Text
+                      key={issue.code}
+                      style={[styles.errorText, { color: colors.errorBoxText }]}>
                       {issue.message}
                     </Text>
                   ))}

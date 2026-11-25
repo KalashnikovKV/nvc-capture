@@ -73,7 +73,10 @@ function mockExistingCapture(capture: CaptureResult): void {
           convention: 'camera_to_world',
         },
         source: 'arkit',
-        frames: [{ timestamp_sec: 0, transform: makeIdentity() }, { timestamp_sec: 12, transform: makeIdentity() }],
+        frames: [
+          { timestamp_sec: 0, transform: makeIdentity() },
+          { timestamp_sec: 12, transform: makeIdentity() },
+        ],
       });
     }
     return '[]';
@@ -153,7 +156,9 @@ describe('capture index', () => {
     await deleteCapture(CAPTURE_ID);
 
     expect(deleteAsync).toHaveBeenCalledWith(capture.directory, { idempotent: true });
-    expect(deleteAsync).toHaveBeenCalledWith(`/cache/uploads/${CAPTURE_ID}.zip`, { idempotent: true });
+    expect(deleteAsync).toHaveBeenCalledWith(`/cache/uploads/${CAPTURE_ID}.zip`, {
+      idempotent: true,
+    });
     expect(writeAsStringAsync).toHaveBeenCalledWith(
       '/documents/captures/index.json',
       expect.not.stringContaining(CAPTURE_ID),

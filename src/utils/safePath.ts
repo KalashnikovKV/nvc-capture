@@ -13,7 +13,5 @@ export function joinSafePath(directory: string, relativePath: string): string {
     throw new Error(`Unsafe relative path: "${relativePath}"`);
   }
 
-  return directory.endsWith('/')
-    ? `${directory}${relativePath}`
-    : `${directory}/${relativePath}`;
+  return directory.endsWith('/') ? `${directory}${relativePath}` : `${directory}/${relativePath}`;
 }

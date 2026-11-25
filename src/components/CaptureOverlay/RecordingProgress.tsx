@@ -5,7 +5,8 @@ import { MAX_RECORDING_DURATION_SEC, RECOMMENDED_DURATION_MIN_SEC, t } from '@/r
 import { styles } from './CaptureOverlay.styles';
 import type { RecordingProgressProps } from './CaptureOverlay.types';
 
-const MINIMUM_MARK = `${(RECOMMENDED_DURATION_MIN_SEC / MAX_RECORDING_DURATION_SEC) * 100}%` as const;
+const MINIMUM_MARK =
+  `${(RECOMMENDED_DURATION_MIN_SEC / MAX_RECORDING_DURATION_SEC) * 100}%` as const;
 
 /** The one progress line of a take: time against the 30 s limit, with the 10 s minimum marked. */
 export function RecordingProgress({ durationSec }: RecordingProgressProps) {

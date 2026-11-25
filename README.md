@@ -180,7 +180,8 @@ Default zone **80×80 cm** (configurable; larger = more compute). Metadata write
 3. **Record** → slow orbit **10–30 s**, covering floor and zone edges  
 4. **Stop** (auto-stop at 30 s) → preflight  
 5. **Build map** → My maps follows the build; **Use on a computer** opens it in the browser
-6. Offline or for debugging: **⋯ → Share capture file** exports the same zip (AirDrop, Files) for the web client's *Add capture* dialog or a local run:
+6. **⋯ → Delete from service** deletes a map with its capture and files from the service, after a confirmation; the capture stays on the phone and can be built again. **⋯ → Delete capture** removes it from the phone only. A map being built cannot be deleted until its build ends, and a computer signed in with the QR code cannot delete maps.
+7. Offline or for debugging: **⋯ → Share capture file** exports the same zip (AirDrop, Files) for the web client's *Add capture* dialog or a local run:
 
 ```bash
 nvc build capture_YYYY-MM-DD_HHMMSS/video.mp4 \

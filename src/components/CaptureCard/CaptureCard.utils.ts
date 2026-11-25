@@ -65,6 +65,21 @@ export function isOnService(status: CaptureStatus): boolean {
   );
 }
 
+/**
+ * The job the phone may delete from the service: one queued, ready or failed. A map being built
+ * is not offered (the service refuses it until the build ends), nor one the service does not have.
+ */
+export function deletableJobId(status: CaptureStatus): string | null {
+  switch (status.kind) {
+    case CaptureStatusKind.Queued:
+    case CaptureStatusKind.Success:
+    case CaptureStatusKind.Fail:
+      return status.jobId;
+    default:
+      return null;
+  }
+}
+
 export function isSending(status: CaptureStatus): boolean {
   return status.kind === CaptureStatusKind.Preparing || status.kind === CaptureStatusKind.Sending;
 }

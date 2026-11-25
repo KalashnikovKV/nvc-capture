@@ -12,6 +12,7 @@ export { shouldTriggerAutoStop } from './captureSession';
 export {
   buildMap,
   cancelBuild,
+  deleteFromService,
   getCaptureStatus,
   hasActiveJobs,
   refreshJobs,

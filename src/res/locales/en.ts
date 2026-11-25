@@ -79,8 +79,13 @@ export const en = {
     deleteTitle: 'Delete this capture?',
     deleteMessage: 'It will be removed from this phone. This cannot be undone.',
     deleteMessageBuilt:
-      'It will be removed from this phone. The map built from it stays available on your computer.',
+      'It will be removed from this phone. The map built from it stays on the service; to remove it there, choose Delete from service.',
     deleteFailed: 'Could not delete the capture.',
+    deleteFromService: 'Delete from service',
+    deleteFromServiceTitle: 'Delete the map from the service?',
+    deleteFromServiceMessage:
+      'The map, its capture and every file are deleted from the service and from your computers. The capture stays on this phone. This cannot be undone.',
+    deleteFromServiceFailed: 'Could not delete the map from the service.',
     useOnComputer: 'Use on a computer',
     updated: 'Updated {{ago}}',
   },

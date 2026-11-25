@@ -5,7 +5,7 @@ import { createStore, errorMessage } from '@/utils';
 
 import { writeUploadZip } from './captureExport';
 import { captureRepository } from './captureRepository';
-import { listJobs, uploadCapture } from './api';
+import { deleteJob, listJobs, uploadCapture } from './api';
 import {
   CaptureStatusKind,
   JobStatus,
@@ -160,6 +160,22 @@ export function cancelBuild(captureId: string): void {
   }
   cancelledCaptures.add(captureId);
   uploadCancels.get(captureId)?.();
+}
+
+/**
+ * Delete the map of a capture from the service (job, capture there, files). The capture stays on
+ * the phone and shows as not sent, so it can be built again.
+ */
+export async function deleteFromService(capture: SavedCapture, jobId: string): Promise<void> {
+  await deleteJob(jobId);
+  buildsStore.set((current) => {
+    const jobs = { ...current.jobs };
+    delete jobs[jobId];
+    const jobIdByCapture = { ...current.jobIdByCapture };
+    delete jobIdByCapture[capture.captureId];
+    return { ...current, jobs, jobIdByCapture };
+  });
+  await captureRepository.clearCaptureJob(capture.captureId);
 }
 
 /** What My maps shows for a capture: the sending state first, then the service's job. */

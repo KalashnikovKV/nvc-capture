@@ -126,6 +126,23 @@ export async function setCaptureJob(captureId: string, jobId: string): Promise<v
   });
 }
 
+/** Forget the job of a capture: its map was deleted from the service. */
+export async function clearCaptureJob(captureId: string): Promise<void> {
+  assertValidCaptureId(captureId);
+  await withIndexLock(async () => {
+    const captures = await reconcileCaptures();
+    await writeIndex(
+      captures.map((entry) => {
+        if (entry.captureId !== captureId) {
+          return entry;
+        }
+        const { jobId: _deleted, ...rest } = entry;
+        return rest;
+      }),
+    );
+  });
+}
+
 export async function deleteCapture(captureId: string): Promise<void> {
   return withIndexLock(() => removeCaptureFromDisk(captureId));
 }

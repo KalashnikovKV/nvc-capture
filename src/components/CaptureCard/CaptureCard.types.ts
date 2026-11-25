@@ -9,6 +9,7 @@ export interface CaptureCardProps {
   onScanAgain: () => void;
   onShare: (capture: SavedCapture) => void;
   onDelete: (capture: SavedCapture) => void;
+  onDeleteFromService: (capture: SavedCapture, jobId: string) => void;
 }
 
 export interface CardActionProps {

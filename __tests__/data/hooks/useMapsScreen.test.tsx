@@ -2,7 +2,7 @@ import { act, cleanup, renderHook, waitFor } from '@testing-library/react-native
 import { Alert } from 'react-native';
 
 import type { SavedCapture, ServiceJob } from '@/data';
-import { listJobs, uploadCapture } from '@/data/api';
+import { deleteJob, listJobs, uploadCapture } from '@/data/api';
 import { writeUploadZip } from '@/data/captureExport';
 import { captureRepository } from '@/data/captureRepository';
 import { useMapsScreen } from '@/data/hooks/useMapsScreen';
@@ -31,6 +31,7 @@ jest.mock('@/data/captureRepository', () => ({
     listCaptures: jest.fn(),
     deleteCapture: jest.fn(),
     setCaptureJob: jest.fn(async () => undefined),
+    clearCaptureJob: jest.fn(async () => undefined),
     shareCaptureBundle: jest.fn(),
   },
 }));
@@ -40,6 +41,7 @@ jest.mock('@/data/captureExport', () => ({
 }));
 
 jest.mock('@/data/api', () => ({
+  deleteJob: jest.fn(async () => undefined),
   listJobs: jest.fn(),
   uploadCapture: jest.fn(),
 }));
@@ -53,6 +55,8 @@ const deleteCapture = captureRepository.deleteCapture as jest.Mock;
 const setCaptureJob = captureRepository.setCaptureJob as jest.Mock;
 const mockListJobs = listJobs as jest.Mock;
 const mockUpload = uploadCapture as jest.Mock;
+const mockDeleteJob = deleteJob as jest.Mock;
+const clearCaptureJob = captureRepository.clearCaptureJob as jest.Mock;
 
 function makeCapture(id: string, preflightOk: boolean, jobId?: string): SavedCapture {
   return {
@@ -257,6 +261,36 @@ describe('useMapsScreen', () => {
 
     result.current.openConnect();
     expect(mockNavigation.navigate).toHaveBeenCalledWith('connect_screen');
+  });
+
+  it('deletes a map from the service and shows the capture as not sent', async () => {
+    const { result } = await renderHook(() => useMapsScreen());
+    await waitFor(() => expect(result.current.statuses[BUILT]?.kind).toBe('success'));
+    listCaptures.mockResolvedValue([makeCapture(BUILT, true), makeCapture(FRESH, true)]);
+
+    await act(async () => {
+      result.current.handleDeleteFromService(result.current.captures[0], 'job_000000000001');
+    });
+
+    await waitFor(() => expect(result.current.statuses[BUILT]).toEqual({ kind: 'not-sent' }));
+    expect(mockDeleteJob).toHaveBeenCalledWith('job_000000000001');
+    expect(clearCaptureJob).toHaveBeenCalledWith(BUILT);
+  });
+
+  it('explains why the service did not delete a map', async () => {
+    const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => undefined);
+    const busy = 'This map is being built. Delete it when the build has finished.';
+    mockDeleteJob.mockRejectedValueOnce(new Error(busy));
+    const { result } = await renderHook(() => useMapsScreen());
+    await waitFor(() => expect(result.current.captures).toHaveLength(2));
+
+    await act(async () => {
+      result.current.handleDeleteFromService(result.current.captures[0], 'job_000000000001');
+    });
+
+    await waitFor(() => expect(alert).toHaveBeenCalledWith('Something went wrong', busy));
+    expect(result.current.statuses[BUILT]?.kind).toBe('success');
+    alert.mockRestore();
   });
 
   it('explains a failed delete', async () => {

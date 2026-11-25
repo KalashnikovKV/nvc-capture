@@ -1,7 +1,13 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
 import type { SavedCapture } from '@/data';
-import { deleteCapture, listCaptures, saveCapture, setCaptureJob } from '@/data/captureIndex';
+import {
+  clearCaptureJob,
+  deleteCapture,
+  listCaptures,
+  saveCapture,
+  setCaptureJob,
+} from '@/data/captureIndex';
 import type { CaptureResult, Transform4x4 } from 'expo-nvc-capture';
 
 jest.mock('expo-file-system/legacy', () => ({
@@ -278,6 +284,24 @@ describe('capture index', () => {
     }));
     const [read] = await listCaptures();
     expect(read.jobId).toBe('job_0123456789ab');
+  });
+
+  it('forgets the job of a capture whose map was deleted from the service', async () => {
+    const capture = makeCaptureResult();
+    mockExistingCapture(capture);
+    await setCaptureJob(CAPTURE_ID, 'job_0123456789ab');
+    const remembered = JSON.parse(writeAsStringAsync.mock.calls.at(-1)[1]) as SavedCapture[];
+    readAsStringAsync.mockImplementation(async (path: string) =>
+      path.endsWith('/captures/index.json') ? JSON.stringify(remembered) : '[]',
+    );
+
+    await clearCaptureJob(CAPTURE_ID);
+
+    const written = JSON.parse(writeAsStringAsync.mock.calls.at(-1)[1]) as SavedCapture[];
+    expect(written).toHaveLength(1);
+    expect(written[0].captureId).toBe(CAPTURE_ID);
+    expect(written[0]).not.toHaveProperty('jobId');
+    await expect(clearCaptureJob('../x')).rejects.toThrow('Invalid capture id');
   });
 
   it('refuses a job id that is not one and drops a broken one from the index', async () => {

@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import {
   approvePairing,
+  deleteJob,
   disconnectComputer,
   inspectPairing,
   listComputers,
@@ -221,6 +222,37 @@ describe('calls', () => {
 
     expect(fetchMock.mock.calls[1][0]).toBe(`${URL}/api/computers/7`);
     expect(fetchMock.mock.calls[1][1].method).toBe('DELETE');
+  });
+
+  it('deletes a map with the device key; the service not having it counts as done', async () => {
+    fetchMock
+      .mockResolvedValueOnce(answer(204))
+      .mockResolvedValueOnce(answer(404, { detail: 'This map was not found.' }));
+
+    await deleteJob('job_0123456789ab');
+    await deleteJob('job_0123456789ab');
+
+    expect(fetchMock.mock.calls[0][0]).toBe(`${URL}/api/jobs/job_0123456789ab`);
+    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
+    expect(fetchMock.mock.calls[0][1].headers.Authorization).toBe(`Bearer ${KEY}`);
+  });
+
+  it('reports a map that cannot be deleted and sends only a job id as the path', async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        answer(409, { detail: 'This map is being built. Delete it when the build has finished.' }),
+      )
+      .mockResolvedValueOnce(answer(404, '<html>Not found</html>'));
+
+    await expect(deleteJob('job_0123456789ab')).rejects.toThrow(
+      'This map is being built. Delete it when the build has finished.',
+    );
+    // A 404 page of a proxy is not the service saying the map is gone.
+    await expect(deleteJob('job_0123456789ab')).rejects.toThrow(
+      'The service answered with an error (404). Try again later.',
+    );
+    await expect(deleteJob('../devices')).rejects.toThrow('Invalid job id');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
   it('passes on the reason the service gives', async () => {

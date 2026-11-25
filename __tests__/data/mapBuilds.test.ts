@@ -1,11 +1,12 @@
 import { act, renderHook } from '@testing-library/react-native';
 
 import type { SavedCapture } from '@/data';
-import { listJobs, uploadCapture } from '@/data/api';
+import { deleteJob, listJobs, uploadCapture } from '@/data/api';
 import { captureRepository } from '@/data/captureRepository';
 import {
   buildMap,
   cancelBuild,
+  deleteFromService,
   getCaptureStatus,
   refreshJobs,
   resetMapBuilds,
@@ -21,16 +22,22 @@ jest.mock('@/data/captureExport', () => ({
 }));
 
 jest.mock('@/data/captureRepository', () => ({
-  captureRepository: { setCaptureJob: jest.fn(async () => undefined) },
+  captureRepository: {
+    setCaptureJob: jest.fn(async () => undefined),
+    clearCaptureJob: jest.fn(async () => undefined),
+  },
 }));
 
 jest.mock('@/data/api', () => ({
+  deleteJob: jest.fn(async () => undefined),
   listJobs: jest.fn(),
   uploadCapture: jest.fn(),
 }));
 
 const upload = uploadCapture as jest.Mock;
 const setCaptureJob = captureRepository.setCaptureJob as jest.Mock;
+const clearCaptureJob = captureRepository.clearCaptureJob as jest.Mock;
+const mockDeleteJob = deleteJob as jest.Mock;
 
 const capture: SavedCapture = {
   captureId: 'capture_2026-10-06_145900',
@@ -123,6 +130,39 @@ describe('map builds', () => {
     );
     await unmount();
     logged.mockRestore();
+  });
+
+  it('deletes a map from the service and shows its capture as not sent', async () => {
+    const jobId = 'job_000000000001';
+    (listJobs as jest.Mock).mockResolvedValue([
+      { id: jobId, status: 'success', created_at: '2026-10-06T12:00:00Z' },
+    ]);
+    const { result } = await renderHook(() => useMapBuilds());
+    await act(async () => {
+      await refreshJobs();
+    });
+    expect(getCaptureStatus({ ...capture, jobId }, result.current)).toEqual({
+      kind: 'success',
+      jobId,
+    });
+
+    await act(async () => {
+      await deleteFromService({ ...capture, jobId }, jobId);
+    });
+
+    expect(mockDeleteJob).toHaveBeenCalledWith(jobId);
+    expect(clearCaptureJob).toHaveBeenCalledWith(capture.captureId);
+    expect(result.current.jobs[jobId]).toBeUndefined();
+    expect(getCaptureStatus(capture, result.current)).toEqual({ kind: 'not-sent' });
+  });
+
+  it('keeps the map when the service refuses to delete it', async () => {
+    mockDeleteJob.mockRejectedValueOnce(new Error('This map is being built.'));
+
+    await expect(deleteFromService(capture, 'job_000000000001')).rejects.toThrow(
+      'This map is being built.',
+    );
+    expect(clearCaptureJob).not.toHaveBeenCalled();
   });
 
   it('shows a job status this version of the app does not know as unknown', () => {

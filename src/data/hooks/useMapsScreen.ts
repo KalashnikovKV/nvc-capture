@@ -7,6 +7,7 @@ import {
   cancelBuild,
   captureRepository,
   confirmAndShareCapture,
+  deleteFromService,
   getCaptureStatus,
   hasActiveJobs,
   refreshJobs,
@@ -74,6 +75,20 @@ export function useMapsScreen(): MapsScreenState {
     [loadCaptures],
   );
 
+  const handleDeleteFromService = useCallback(
+    (capture: SavedCapture, jobId: string) => {
+      void deleteFromService(capture, jobId)
+        .then(loadCaptures)
+        .catch((deleteError: unknown) => {
+          Alert.alert(
+            t('common.error'),
+            errorMessage(deleteError, t('maps.deleteFromServiceFailed')),
+          );
+        });
+    },
+    [loadCaptures],
+  );
+
   return {
     captures,
     statuses: Object.fromEntries(
@@ -90,6 +105,7 @@ export function useMapsScreen(): MapsScreenState {
     handleShare: (capture) =>
       confirmAndShareCapture(capture, (entry) => captureRepository.shareCaptureBundle(entry)),
     handleDelete,
+    handleDeleteFromService,
     handleScan: () => navigation.navigate(ScreenName.Scan),
   };
 }

@@ -34,6 +34,7 @@ function renderCard(status: CaptureStatus, capture = makeCapture()) {
     onScanAgain: jest.fn(),
     onShare: jest.fn(),
     onDelete: jest.fn(),
+    onDeleteFromService: jest.fn(),
   };
   return render(<CaptureCard capture={capture} status={status} {...handlers} />).then(
     () => handlers,
@@ -134,7 +135,7 @@ describe('CaptureCard', () => {
     expect(handlers.onBuild).toHaveBeenCalledTimes(1);
   });
 
-  it('keeps Share and Delete in the ⋯ menu; Delete asks first', async () => {
+  it('keeps Share, Delete from service and Delete in the ⋯ menu; both deletes ask', async () => {
     const original = Platform.OS;
     Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
     const sheet = jest
@@ -145,21 +146,70 @@ describe('CaptureCard', () => {
 
       await fireEvent.press(screen.getByLabelText('More actions for 6 Oct, 14:59'));
       const [options, choose] = sheet.mock.calls[0];
-      expect(options.options).toEqual(['Share capture file', 'Delete capture', 'Cancel']);
-      expect(options.destructiveButtonIndex).toBe(1);
+      expect(options.options).toEqual([
+        'Share capture file',
+        'Delete from service',
+        'Delete capture',
+        'Cancel',
+      ]);
+      expect(options.destructiveButtonIndex).toEqual([1, 2]);
+      expect(options.cancelButtonIndex).toBe(3);
 
       choose(0);
       expect(handlers.onShare).toHaveBeenCalledTimes(1);
 
       choose(1);
-      const [title, message, buttons] = (Alert.alert as jest.Mock).mock.calls[0];
+      const alert = Alert.alert as jest.Mock;
+      const [fromService, serviceMessage, serviceButtons] = alert.mock.calls[0];
+      expect(fromService).toBe('Delete the map from the service?');
+      expect(serviceMessage).toBe(
+        'The map, its capture and every file are deleted from the service and from your ' +
+          'computers. The capture stays on this phone. This cannot be undone.',
+      );
+      expect(handlers.onDeleteFromService).not.toHaveBeenCalled();
+      (serviceButtons as AlertButtons).find((button) => button.text === 'Delete')?.onPress?.();
+      expect(handlers.onDeleteFromService).toHaveBeenCalledWith(
+        expect.objectContaining({ captureId: 'capture_2026-10-06_145900' }),
+        'job_000000000001',
+      );
+
+      choose(2);
+      const [title, message, buttons] = (Alert.alert as jest.Mock).mock.calls[1];
       expect(title).toBe('Delete this capture?');
       expect(message).toBe(
-        'It will be removed from this phone. The map built from it stays available on your computer.',
+        'It will be removed from this phone. The map built from it stays on the service; to ' +
+          'remove it there, choose Delete from service.',
       );
       expect(handlers.onDelete).not.toHaveBeenCalled();
       (buttons as AlertButtons).find((button) => button.text === 'Delete')?.onPress?.();
       expect(handlers.onDelete).toHaveBeenCalledTimes(1);
+
+      choose(3);
+      expect(Alert.alert).toHaveBeenCalledTimes(2);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
+    }
+  });
+
+  it.each<CaptureStatus>([
+    { kind: 'running', jobId: 'job_000000000001' },
+    { kind: 'not-sent' },
+    { kind: 'gone', jobId: 'job_000000000001' },
+    { kind: 'unknown', jobId: 'job_000000000001' },
+  ])('does not offer Delete from service for a %j map', async (status) => {
+    const original = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { configurable: true, value: 'ios' });
+    const sheet = jest
+      .spyOn(ActionSheetIOS, 'showActionSheetWithOptions')
+      .mockImplementation(() => undefined);
+    try {
+      await renderCard(status);
+      await fireEvent.press(screen.getByLabelText('More actions for 6 Oct, 14:59'));
+      expect(sheet.mock.calls[0][0].options).toEqual([
+        'Share capture file',
+        'Delete capture',
+        'Cancel',
+      ]);
     } finally {
       Object.defineProperty(Platform, 'OS', { configurable: true, value: original });
     }

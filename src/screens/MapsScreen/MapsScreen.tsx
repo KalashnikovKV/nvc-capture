@@ -52,6 +52,7 @@ export function MapsScreen() {
               onScanAgain={maps.handleScan}
               onShare={maps.handleShare}
               onDelete={maps.handleDelete}
+              onDeleteFromService={maps.handleDeleteFromService}
             />
           )}
         />

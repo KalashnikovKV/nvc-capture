@@ -70,6 +70,8 @@ export interface MapsScreenState {
   handleCancelSending: (capture: SavedCapture) => void;
   handleShare: (capture: SavedCapture) => void;
   handleDelete: (capture: SavedCapture) => void;
+  /** Delete the capture's map from the service, after the card asked the user. */
+  handleDeleteFromService: (capture: SavedCapture, jobId: string) => void;
   handleScan: () => void;
 }
 

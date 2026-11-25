@@ -10,7 +10,7 @@ import { ThemedView } from '../ThemedView';
 import { TONE_COLORS } from './CaptureCard.constants';
 import { styles } from './CaptureCard.styles';
 import { StatusTone, type CaptureCardProps } from './CaptureCard.types';
-import { describeStatus, isOnService, isSending } from './CaptureCard.utils';
+import { deletableJobId, describeStatus, isOnService, isSending } from './CaptureCard.utils';
 import { CardAction } from './CardAction';
 
 /** A capture in My maps: its date, what it holds, its build status and the next step. */
@@ -23,6 +23,7 @@ export function CaptureCard({
   onScanAgain,
   onShare,
   onDelete,
+  onDeleteFromService,
 }: CaptureCardProps) {
   const isDark = useColorScheme() === 'dark';
   const theme = useTheme();
@@ -46,30 +47,51 @@ export function CaptureCard({
     });
   };
 
+  const confirmDeleteFromService = (jobId: string) => {
+    confirmAction({
+      title: t('maps.deleteFromServiceTitle'),
+      message: t('maps.deleteFromServiceMessage'),
+      confirmLabel: t('common.delete'),
+      destructive: true,
+      onConfirm: () => onDeleteFromService(capture, jobId),
+    });
+  };
+
   const openMoreActions = () => {
-    const shareLabel = t('maps.share');
-    const deleteLabel = t('maps.delete');
+    const serviceJobId = deletableJobId(status);
+    const actions = [
+      { label: t('maps.share'), destructive: false, run: () => onShare(capture) },
+      ...(serviceJobId
+        ? [
+            {
+              label: t('maps.deleteFromService'),
+              destructive: true,
+              run: () => confirmDeleteFromService(serviceJobId),
+            },
+          ]
+        : []),
+      { label: t('maps.delete'), destructive: true, run: confirmDelete },
+    ];
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
           title,
-          options: [shareLabel, deleteLabel, t('common.cancel')],
-          destructiveButtonIndex: 1,
-          cancelButtonIndex: 2,
+          options: [...actions.map((action) => action.label), t('common.cancel')],
+          destructiveButtonIndex: actions.flatMap((action, index) =>
+            action.destructive ? [index] : [],
+          ),
+          cancelButtonIndex: actions.length,
         },
-        (index) => {
-          if (index === 0) {
-            onShare(capture);
-          } else if (index === 1) {
-            confirmDelete();
-          }
-        },
+        (index) => actions[index]?.run(),
       );
       return;
     }
     Alert.alert(title, undefined, [
-      { text: shareLabel, onPress: () => onShare(capture) },
-      { text: deleteLabel, style: 'destructive', onPress: confirmDelete },
+      ...actions.map((action) => ({
+        text: action.label,
+        style: action.destructive ? ('destructive' as const) : ('default' as const),
+        onPress: action.run,
+      })),
       { text: t('common.cancel'), style: 'cancel' },
     ]);
   };

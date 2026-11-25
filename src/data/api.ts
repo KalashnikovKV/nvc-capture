@@ -3,6 +3,7 @@ import * as SecureStore from 'expo-secure-store';
 
 import { DEVICE_KEY_ITEM, REQUEST_TIMEOUT_MS, t } from '@/res';
 
+import { JOB_ID_PATTERN } from './captureRecords';
 import type { Computer, PairingKey, PairingRequest, ServiceJob, UploadHandle } from './types';
 
 /**
@@ -12,9 +13,13 @@ import type { Computer, PairingKey, PairingRequest, ServiceJob, UploadHandle } f
  */
 
 class ServiceError extends Error {
-  constructor(message: string) {
+  /** The status of an error answer that came from the service itself (its JSON); else null. */
+  readonly status: number | null;
+
+  constructor(message: string, status: number | null = null) {
     super(message);
     this.name = 'ServiceError';
+    this.status = status;
   }
 }
 
@@ -175,7 +180,11 @@ async function fetchWithDeviceKey(
     await forgetDeviceKey(key);
     return fetchWithDeviceKey(path, init, true);
   }
-  throw new ServiceError(readProblemMessage(answer.status, answer.body));
+  const fromService = readProblemDetail(answer.body) !== null;
+  throw new ServiceError(
+    readProblemMessage(answer.status, answer.body),
+    fromService ? answer.status : null,
+  );
 }
 
 function readJson<T>(answer: Answer): T {
@@ -207,6 +216,25 @@ export async function listComputers(): Promise<Computer[]> {
 
 export async function disconnectComputer(id: number): Promise<void> {
   await fetchWithDeviceKey(`/api/computers/${id}`, { method: 'DELETE' });
+}
+
+/**
+ * Delete a map from the service: the job, its capture and every file. Only the phone can do it.
+ * The service saying it has no such map (404) counts as done: a second tap, or a map the service
+ * already removed. A 404 page that is not the service's answer is still an error.
+ */
+export async function deleteJob(jobId: string): Promise<void> {
+  if (!JOB_ID_PATTERN.test(jobId)) {
+    throw new Error(`Invalid job id: "${jobId}"`);
+  }
+  try {
+    await fetchWithDeviceKey(`/api/jobs/${jobId}`, { method: 'DELETE' });
+  } catch (error) {
+    if (error instanceof ServiceError && error.status === 404) {
+      return;
+    }
+    throw error;
+  }
 }
 
 /**

@@ -31,5 +31,7 @@ export interface CaptureRepository {
   saveCapture(capture: CaptureResult): Promise<SavedCapture>;
   deleteCapture(captureId: string): Promise<void>;
   setCaptureJob(captureId: string, jobId: string): Promise<void>;
+  /** Forget the job of a capture: its map was deleted from the service. */
+  clearCaptureJob(captureId: string): Promise<void>;
   shareCaptureBundle(capture: CaptureResult): Promise<void>;
 }

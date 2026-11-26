@@ -27,6 +27,11 @@ jest.mock('react-native-safe-area-context', () => {
   };
 });
 
+jest.mock('expo-constants', () => ({
+  __esModule: true,
+  default: { expoConfig: { version: '1.0.0' } },
+}));
+
 jest.mock('@/data/safetySquare', () => ({
   readSafetySquare: jest.fn(async () => false),
   writeSafetySquare: jest.fn(async () => undefined),
@@ -59,6 +64,7 @@ describe('SettingsScreen', () => {
     await render(<SettingsScreen />);
 
     expect(screen.getByText('Settings')).toBeTruthy();
+    expect(screen.getByText('NVC Maps 1.0.0')).toBeTruthy();
     expect(screen.getByText('Safety square')).toBeTruthy();
     await waitFor(() => {
       expect(screen.getByLabelText('Safety square under the map').props.value).toBe(false);

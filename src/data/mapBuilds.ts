@@ -1,7 +1,7 @@
 import * as FileSystem from 'expo-file-system/legacy';
 
 import { t } from '@/res';
-import { createStore, errorMessage } from '@/utils';
+import { createStore, errorMessage, haptics } from '@/utils';
 
 import { writeUploadZip } from './captureExport';
 import { captureRepository } from './captureRepository';
@@ -134,12 +134,14 @@ export async function buildMap(capture: SavedCapture): Promise<void> {
         jobs: { ...latest.jobs, [job.id]: job },
       };
     });
+    haptics.success();
     // Remembered for the next start; if that fails, sending the capture again finds the same job.
     await captureRepository.setCaptureJob(captureId, job.id).catch((indexError: unknown) => {
       console.error('Could not remember the job of a capture', indexError);
     });
   } catch (error) {
     if (!cancelledCaptures.has(captureId)) {
+      haptics.warning();
       setSendState(captureId, {
         phase: SendPhase.Failed,
         message: errorMessage(error, t('common.error')),

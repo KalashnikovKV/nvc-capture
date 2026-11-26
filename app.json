@@ -13,6 +13,7 @@
       "bundleIdentifier": "dev.neuralvideocartography.capture",
       "deploymentTarget": "16.4",
       "infoPlist": {
+        "CFBundleDisplayName": "NVC Maps",
         "NSCameraUsageDescription": "The camera records a scan of a spot for the map and reads the sign-in QR code on your computer."
       }
     },

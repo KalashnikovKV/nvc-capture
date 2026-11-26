@@ -33,7 +33,7 @@ export const en = {
     captureFailed: 'The recording failed.',
     cameraPermissionTitle: 'Camera access needed',
     cameraPermissionHint:
-      'The app needs the camera to scan a spot. Turn on Camera for NVC Capture in Settings.',
+      'The app needs the camera to scan a spot. Turn on Camera for NVC Maps in Settings.',
     cameraPermissionAction: 'Open Settings',
     expoGoHint: 'Expo Go cannot run the AR module. Build the app: npx expo run:ios',
     recordAccessibility: 'Start or stop recording',
@@ -212,6 +212,7 @@ export const en = {
     aboutSection: 'About',
     privacy: 'Privacy',
     privacyHint: 'What is kept, for how long, and how to delete it.',
+    version: 'NVC Maps {{version}}',
   },
   terms: {
     title: 'Before you scan',

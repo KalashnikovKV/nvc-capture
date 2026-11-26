@@ -3,6 +3,7 @@ import { act, renderHook } from '@testing-library/react-native';
 import type { SavedCapture } from '@/data';
 import { deleteJob, listJobs, uploadCapture } from '@/data/api';
 import { captureRepository } from '@/data/captureRepository';
+import { haptics } from '@/utils/haptics';
 import {
   buildMap,
   cancelBuild,
@@ -15,6 +16,10 @@ import {
 
 jest.mock('expo-file-system/legacy', () => ({
   deleteAsync: jest.fn(async () => undefined),
+}));
+
+jest.mock('@/utils/haptics', () => ({
+  haptics: { press: jest.fn(), success: jest.fn(), warning: jest.fn() },
 }));
 
 jest.mock('@/data/captureExport', () => ({
@@ -124,6 +129,7 @@ describe('map builds', () => {
     await act(() => buildMap(capture));
 
     expect(getCaptureStatus(capture, result.current)).toEqual({ kind: 'queued', jobId });
+    expect(haptics.success).toHaveBeenCalledTimes(1);
     expect(logged).toHaveBeenCalledWith(
       'Could not remember the job of a capture',
       expect.any(Error),

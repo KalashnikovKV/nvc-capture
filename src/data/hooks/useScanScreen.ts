@@ -27,7 +27,7 @@ import {
 } from '@/data';
 import { ScreenName, type AppNavigationProp } from '@/navigation/types';
 import { MAX_RECORDING_DURATION_SEC, t } from '@/res';
-import { errorMessage } from '@/utils';
+import { errorMessage, haptics } from '@/utils';
 
 import type { ScanScreenState } from './types';
 import { useCaptureSession } from './useCaptureSession';
@@ -64,12 +64,14 @@ export function useScanScreen(): ScanScreenState {
     isFinishingRef.current = true;
     setIsSaving(true);
     setIsReviewing(true);
+    haptics.press();
 
     try {
       const result = await finishCaptureRecording(stopRecording);
       setLastCapture(result.capture);
       setLastPreflight(result.preflight);
       setResultVisible(true);
+      (result.preflight.ok ? haptics.success : haptics.warning)();
     } catch (captureError) {
       setIsReviewing(false);
       const message = errorMessage(captureError, t('scan.captureFailed'));
@@ -160,6 +162,7 @@ export function useScanScreen(): ScanScreenState {
     try {
       if (!status.isRecording) {
         await startRecording(await readSafetySquare());
+        haptics.press();
         return;
       }
       await finishRecording();

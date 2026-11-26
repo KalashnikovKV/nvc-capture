@@ -1,8 +1,8 @@
-# NVC Capture
+# nvc-capture
 
 [![CI](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml/badge.svg)](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml)
 
-Mobile capture client for **A System for Creating 3D Game Maps from Video**.
+The NVC Maps iPhone app (named NVC Maps on the home screen): the capture client of **A System for Creating 3D Game Maps from Video**.
 
 Records a bounded surface patch on a LiDAR phone, checks it, and sends it to the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) service, which builds the map. The product requirements and the service documentation are in the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) repository; this README follows those contracts.
 

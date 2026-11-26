@@ -1,3 +1,4 @@
+import Constants from 'expo-constants';
 import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -14,6 +15,7 @@ export function SettingsScreen() {
   const insets = useSafeAreaInsets();
   const theme = useTheme();
   const groupStyle = [styles.group, { backgroundColor: theme.backgroundElement }];
+  const version = Constants.expoConfig?.version;
 
   return (
     <ThemedView style={styles.container}>
@@ -102,6 +104,11 @@ export function SettingsScreen() {
             </View>
             <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
           </Pressable>
+          {version ? (
+            <ThemedText type="small" themeColor="textSecondary" style={styles.version}>
+              {t('settings.version', { version })}
+            </ThemedText>
+          ) : null}
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

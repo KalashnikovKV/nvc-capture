@@ -8,6 +8,7 @@ import { useScanScreen } from '@/data/hooks/useScanScreen';
 import { buildMap } from '@/data/mapBuilds';
 import { acceptTerms, hasAcceptedCurrentTerms } from '@/data/captureTerms';
 import { hasCompletedOnboarding } from '@/data/onboarding';
+import { haptics } from '@/utils/haptics';
 import { setTabBarHidden } from '@/data/tabBarVisibility';
 
 const mockNavigation = { navigate: jest.fn() };
@@ -61,6 +62,10 @@ jest.mock('@/data/cameraPermissions', () => ({
 
 jest.mock('@/data/onboarding', () => ({
   hasCompletedOnboarding: jest.fn(async () => true),
+}));
+
+jest.mock('@/utils/haptics', () => ({
+  haptics: { press: jest.fn(), success: jest.fn(), warning: jest.fn() },
 }));
 
 jest.mock('@/data/captureTerms', () => ({
@@ -186,6 +191,9 @@ describe('useScanScreen', () => {
       expect(result.current.resultVisible).toBe(true);
     });
     expect(result.current.lastCapture?.captureId).toBe(saved.captureId);
+    // The hand feels Stop, then a capture that passed the check.
+    expect(haptics.press).toHaveBeenCalledTimes(1);
+    expect(haptics.success).toHaveBeenCalledTimes(1);
 
     await act(async () => {
       result.current.handleBuildMap();
@@ -291,6 +299,7 @@ describe('useScanScreen', () => {
       await result.current.handleRecordPress();
     });
     expect(mockSession.startRecording).toHaveBeenCalledTimes(1);
+    expect(haptics.press).toHaveBeenCalledTimes(1);
 
     mockSession.isReady = false;
     const blocked = await renderHook(() => useScanScreen());

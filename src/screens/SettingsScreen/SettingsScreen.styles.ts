@@ -37,6 +37,10 @@ export const styles = StyleSheet.create({
   rowPressed: {
     opacity: 0.7,
   },
+  version: {
+    textAlign: 'center',
+    marginTop: Spacing.two,
+  },
   chevron: {
     fontSize: 24,
     fontWeight: '300',

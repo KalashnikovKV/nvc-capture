@@ -18,7 +18,13 @@ export function MainFlow() {
       <RootStack.Screen
         name={ScreenName.Privacy}
         component={PrivacyScreen}
-        options={{ headerShown: true, title: t('privacy.title') }}
+        // Back is the bare ‹ arrow, as in system apps; the screen before is the tabs, whose name
+        // would otherwise become the back button's label.
+        options={{
+          headerShown: true,
+          title: t('privacy.title'),
+          headerBackButtonDisplayMode: 'minimal',
+        }}
       />
     </RootStack.Navigator>
   );

@@ -9,6 +9,7 @@ import {
   CaptureOverlay,
   CaptureResultSheet,
   OnboardingModal,
+  TermsModal,
 } from '@/components';
 import { useScanScreen } from '@/data/hooks';
 import { CAPTURE_TAB_BAR_BODY, Spacing } from '@/res';
@@ -73,6 +74,8 @@ export function ScanScreen() {
         visible={scan.onboardingVisible}
         onComplete={scan.handleOnboardingComplete}
       />
+
+      <TermsModal visible={scan.termsVisible} onAccept={scan.handleTermsAccepted} />
     </View>
   );
 }

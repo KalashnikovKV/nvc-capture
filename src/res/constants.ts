@@ -39,6 +39,13 @@ export const RESCAN_PAUSE_MS = 3000;
 
 // ------------------------------------------------------------------------------ service
 
+/**
+ * The capture terms the user accepts on first launch (own place or the owner's permission, no
+ * people, documents or screens in the frame), by the date of their text. A new date asks again.
+ * The service keeps the accepted date with each capture; the web client uses the same date.
+ */
+export const TERMS_VERSION = '2026-11-26';
+
 /** Keychain item that holds the device key (this device only). */
 export const DEVICE_KEY_ITEM = 'nvc.device-key';
 

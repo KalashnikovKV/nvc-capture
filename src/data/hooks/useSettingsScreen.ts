@@ -82,5 +82,6 @@ export function useSettingsScreen(): SettingsScreenState {
     handleSafetySquareChange,
     handleDisconnect,
     openConnect: () => navigation.navigate(ScreenName.Connect),
+    openPrivacy: () => navigation.navigate(ScreenName.Privacy),
   };
 }

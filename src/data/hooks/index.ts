@@ -12,6 +12,7 @@ export { useColorScheme } from './useColorScheme';
 export { useConnectScreen } from './useConnectScreen';
 export { useInterval } from './useInterval';
 export { useMapsScreen } from './useMapsScreen';
+export { usePrivacyScreen } from './usePrivacyScreen';
 export { useScanScreen } from './useScanScreen';
 export { useSettingsScreen } from './useSettingsScreen';
 export { useTheme } from './useTheme';

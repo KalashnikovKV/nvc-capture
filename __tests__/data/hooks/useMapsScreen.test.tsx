@@ -46,6 +46,10 @@ jest.mock('@/data/api', () => ({
   uploadCapture: jest.fn(),
 }));
 
+jest.mock('@/data/captureTerms', () => ({
+  acceptedTermsVersion: jest.fn(async () => '2026-11-26'),
+}));
+
 jest.mock('@/data/shareCapture', () => ({
   confirmAndShareCapture: jest.fn(),
 }));
@@ -173,10 +177,15 @@ describe('useMapsScreen', () => {
   it('builds a map: sends the zip, remembers the job and shows it queued', async () => {
     let finish: (value: ServiceJob) => void = () => undefined;
     let report: (share: number) => void = () => undefined;
-    mockUpload.mockImplementation(async (_uri: string, onProgress: (share: number) => void) => {
-      report = onProgress;
-      return { done: new Promise<ServiceJob>((resolve) => (finish = resolve)), cancel: jest.fn() };
-    });
+    mockUpload.mockImplementation(
+      async (_uri: string, _terms: string | null, onProgress: (share: number) => void) => {
+        report = onProgress;
+        return {
+          done: new Promise<ServiceJob>((resolve) => (finish = resolve)),
+          cancel: jest.fn(),
+        };
+      },
+    );
 
     const { result } = await renderHook(() => useMapsScreen());
     await waitFor(() => expect(result.current.captures).toHaveLength(2));
@@ -188,6 +197,12 @@ describe('useMapsScreen', () => {
       expect(result.current.statuses[FRESH]).toEqual({ kind: 'sending', progress: 0 }),
     );
     expect(writeUploadZip).toHaveBeenCalledWith(expect.objectContaining({ captureId: FRESH }));
+    // The capture goes with the version of the terms accepted on this phone.
+    expect(mockUpload).toHaveBeenCalledWith(
+      '/cache/uploads/capture.zip',
+      '2026-11-26',
+      expect.any(Function),
+    );
 
     await act(async () => {
       report(0.456);

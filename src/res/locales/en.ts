@@ -209,6 +209,38 @@ export const en = {
     safetySquare: 'Safety square',
     safetySquareHint: 'A white square under the map, so a character does not fall into the void.',
     safetySquareAccessibility: 'Safety square under the map',
+    aboutSection: 'About',
+    privacy: 'Privacy',
+    privacyHint: 'What is kept, for how long, and how to delete it.',
+  },
+  terms: {
+    title: 'Before you scan',
+    lead: 'What the camera sees goes to the NVC Maps service. You decide what that is.',
+    ownPlace: 'Record your own place, or a place whose owner allows it.',
+    nothingPrivate: 'Keep people, faces, documents, screens and anything private out of the frame.',
+    kept: 'No sound is recorded. A capture you send is kept in the EU for 90 days after you last open its map; delete it any time in My maps → ⋯ → Delete from service.',
+    agreeLabel: 'I answer for what is in my captures.',
+    agreeAccessibility: 'I answer for what is in my captures',
+    agree: 'Agree',
+    more: 'The full notice is in Settings → Privacy.',
+  },
+  privacy: {
+    title: 'Privacy',
+    sendTitle: 'What you send',
+    send: 'A capture: a video of about 30 seconds of a spot of {{zone}}, the camera positions, LiDAR depth frames and the camera settings of the phone. No sound is recorded. No name, e-mail, phone number or address is asked for or stored.',
+    frameTitle: 'What is in the frame is up to you',
+    frame:
+      'Record your own place, or a place whose owner allows it. Keep people, faces, documents, screens and anything private out of the frame. You accepted these capture terms on first launch; the service keeps their date with each capture you send.',
+    recognisedTitle: 'How you are recognised',
+    recognised:
+      'There are no accounts. This app got a random key on first use, kept in the Keychain of this phone; the service keeps only its hash. A computer signs in with a QR code that this phone approves.',
+    keptTitle: 'Where and for how long',
+    kept: 'On a Microsoft Azure server in Poland, in the European Union. Captures and maps: 90 days after you last open the map, then they are deleted with all their files. A signed-in computer: 7 days, or until you disconnect it.',
+    deleteTitle: 'How to delete',
+    delete:
+      'My maps → ⋯ → Delete from service deletes the map, its capture and every file at once. Delete capture removes it from this phone only. A computer signed in with this phone cannot delete maps. Without the phone, your data is deleted by itself 90 days after you last opened the map.',
+    accepted: 'You accepted the capture terms of {{version}}.',
+    notAccepted: 'The capture terms of {{version}} have not been accepted on this phone yet.',
   },
   service: {
     notConfigured: 'The service address is not set in this build of the app.',

@@ -34,6 +34,13 @@ export const styles = StyleSheet.create({
     flex: 1,
     gap: Spacing.one,
   },
+  rowPressed: {
+    opacity: 0.7,
+  },
+  chevron: {
+    fontSize: 24,
+    fontWeight: '300',
+  },
   loading: {
     padding: Spacing.three,
   },

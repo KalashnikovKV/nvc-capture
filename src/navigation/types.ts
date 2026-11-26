@@ -9,6 +9,7 @@ export const ScreenName = {
   Maps: 'maps_screen',
   Settings: 'settings_screen',
   Connect: 'connect_screen',
+  Privacy: 'privacy_screen',
 } as const;
 
 export type ScreenName = (typeof ScreenName)[keyof typeof ScreenName];
@@ -22,6 +23,7 @@ export type TabParamList = {
 export type StackParamList = {
   [ScreenName.Tabs]: NavigatorScreenParams<TabParamList>;
   [ScreenName.Connect]: undefined;
+  [ScreenName.Privacy]: undefined;
 };
 
 /** Navigation from a screen: switch tabs, open Use on a computer, go back. */

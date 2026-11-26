@@ -6,6 +6,7 @@ import { getCameraPermissionStatus, requestCameraPermission } from '@/data/camer
 import { discardCaptureRecording, finishCaptureRecording } from '@/data/captureFlow';
 import { useScanScreen } from '@/data/hooks/useScanScreen';
 import { buildMap } from '@/data/mapBuilds';
+import { acceptTerms, hasAcceptedCurrentTerms } from '@/data/captureTerms';
 import { hasCompletedOnboarding } from '@/data/onboarding';
 import { setTabBarHidden } from '@/data/tabBarVisibility';
 
@@ -60,6 +61,11 @@ jest.mock('@/data/cameraPermissions', () => ({
 
 jest.mock('@/data/onboarding', () => ({
   hasCompletedOnboarding: jest.fn(async () => true),
+}));
+
+jest.mock('@/data/captureTerms', () => ({
+  hasAcceptedCurrentTerms: jest.fn(async () => true),
+  acceptTerms: jest.fn(async () => undefined),
 }));
 
 jest.mock('@/data/safetySquare', () => ({
@@ -370,6 +376,40 @@ describe('useScanScreen', () => {
     await waitFor(() => {
       expect(result.current.onboardingVisible).toBe(true);
     });
+  });
+
+  it('asks for the capture terms after the introduction, once', async () => {
+    (hasCompletedOnboarding as jest.Mock).mockResolvedValueOnce(false);
+    (hasAcceptedCurrentTerms as jest.Mock).mockResolvedValueOnce(false);
+
+    const { result } = await renderHook(() => useScanScreen());
+    await waitFor(() => expect(result.current.onboardingVisible).toBe(true));
+    expect(result.current.termsVisible).toBe(false);
+
+    await act(async () => {
+      result.current.handleOnboardingComplete();
+    });
+    await waitFor(() => expect(result.current.termsVisible).toBe(true));
+
+    await act(async () => {
+      result.current.handleTermsAccepted();
+    });
+    expect(result.current.termsVisible).toBe(false);
+    expect(acceptTerms).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks again for terms whose text changed, and closes them even if the answer is not saved', async () => {
+    (hasAcceptedCurrentTerms as jest.Mock).mockResolvedValueOnce(false);
+    (acceptTerms as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
+
+    const { result } = await renderHook(() => useScanScreen());
+    await waitFor(() => expect(result.current.termsVisible).toBe(true));
+    expect(result.current.onboardingVisible).toBe(false);
+
+    await act(async () => {
+      result.current.handleTermsAccepted();
+    });
+    expect(result.current.termsVisible).toBe(false);
   });
 
   it('sends the user to Settings once camera access was refused', async () => {

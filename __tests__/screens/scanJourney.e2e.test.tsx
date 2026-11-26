@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 
+import { TERMS_VERSION } from '@/res';
 import { ScanScreen } from '@/screens';
 import {
   ExpoNvcCaptureModule,
@@ -226,6 +227,7 @@ beforeEach(() => {
   store.dirs.add('/documents/captures');
   store.dirs.add('/cache');
   store.files.set('/documents/onboarding_complete.json', '{}');
+  store.files.set('/documents/capture_terms.json', JSON.stringify({ version: TERMS_VERSION }));
   native.__listeners.clear();
   native.__nextCapture = null;
   native.__status = { ...idle };

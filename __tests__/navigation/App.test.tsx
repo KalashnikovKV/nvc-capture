@@ -21,6 +21,7 @@ jest.mock('@/screens', () => {
     MapsScreen: screen('Maps'),
     SettingsScreen: screen('Settings'),
     ConnectScreen: () => React.createElement(Label, null, 'Connect screen'),
+    PrivacyScreen: () => React.createElement(Label, null, 'Privacy screen'),
   };
 });
 

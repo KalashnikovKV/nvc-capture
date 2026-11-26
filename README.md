@@ -1,5 +1,7 @@
 # NVC Capture
 
+[![CI](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml/badge.svg)](https://github.com/KalashnikovKV/nvc-capture/actions/workflows/ci.yml)
+
 Mobile capture client for **A System for Creating 3D Game Maps from Video**.
 
 Records a bounded surface patch on a LiDAR phone, checks it, and sends it to the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) service, which builds the map. The product requirements and the service documentation are in the [`neuralVideoCartography`](https://github.com/KalashnikovKV/neuralVideoCartography) repository; this README follows those contracts.
@@ -175,6 +177,7 @@ The simulator app is unsigned. A build for a physical iPhone needs an Apple dist
 
 Default zone **80×80 cm** (configurable; larger = more compute). Metadata writes `"capture_mode": "map_zone"` (legacy `map_zone_1m` is not accepted as map-zone by nvc).
 
+0. On first launch: the introduction, then the capture terms: record your own place or with the owner's permission, no people, documents or screens in the frame. They are asked once, and again when their text changes; the version accepted is sent with every capture. **Settings → Privacy** says what is kept, for how long, and how to delete it.
 1. Open **Scan**, wait until AR is ready
 2. Aim at a floor / table / mock-up patch (~80×80 cm); no close-up faces
 3. **Record** → slow orbit **10–30 s**, covering floor and zone edges

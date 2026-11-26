@@ -35,6 +35,8 @@ const mockScreenState = {
   lastCapture: null,
   lastPreflight: null,
   onboardingVisible: false,
+  termsVisible: false,
+  handleTermsAccepted: jest.fn(),
   activeStep: 'ready-to-record' as const,
   hint: 'Tap Record, then walk slowly around the spot',
   trackingStatus: { label: 'AR ready', tone: 'ok' as const },

@@ -116,6 +116,9 @@ describe('SettingsScreen', () => {
     await fireEvent.press(screen.getByText('Connect a computer'));
 
     expect(mockNavigation.navigate).toHaveBeenCalledWith('connect_screen');
+
+    await fireEvent.press(screen.getByLabelText('Privacy'));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('privacy_screen');
   });
 
   it('spins Disconnect while the computer is signed out', async () => {

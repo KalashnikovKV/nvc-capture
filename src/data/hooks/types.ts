@@ -40,6 +40,8 @@ export interface ScanScreenState {
   lastCapture: SavedCapture | null;
   lastPreflight: PreflightResult | null;
   onboardingVisible: boolean;
+  /** The capture terms wait for an answer: first launch, or a new text. */
+  termsVisible: boolean;
   activeStep: WizardStepId;
   hint: string;
   trackingStatus: TrackingStatus;
@@ -54,6 +56,7 @@ export interface ScanScreenState {
   dismissResult: () => void;
   openCameraSettings: () => void;
   handleOnboardingComplete: () => void;
+  handleTermsAccepted: () => void;
 }
 
 /** Everything the My maps tab shows and does, as useMapsScreen returns it. */
@@ -89,6 +92,7 @@ export interface SettingsScreenState {
   handleSafetySquareChange: (enabled: boolean) => void;
   handleDisconnect: (computer: Computer) => void;
   openConnect: () => void;
+  openPrivacy: () => void;
 }
 
 /** Steps of Use on a computer. */

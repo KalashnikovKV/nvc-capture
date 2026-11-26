@@ -4,6 +4,7 @@ export {
   requestCameraPermission,
 } from './cameraPermissions';
 export { clearUploadLeftovers } from './captureExport';
+export { acceptedTermsVersion, acceptTerms, hasAcceptedCurrentTerms } from './captureTerms';
 export { discardCaptureRecording, finishCaptureRecording } from './captureFlow';
 export { formatCaptureDateLabel } from './captureFormat';
 export { getLiveCaptureWarning } from './captureHints';

@@ -175,7 +175,7 @@ describe('device key', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
 
     upload.mockResolvedValueOnce({ status: 401, body: '<html>proxy</html>', headers: {} });
-    const sent = await uploadCapture('file:///a.zip', jest.fn());
+    const sent = await uploadCapture('file:///a.zip', null, jest.fn());
     await expect(sent.done).rejects.toThrow('The service answered with an error (401).');
     expect(deleteItem).not.toHaveBeenCalled();
   });
@@ -349,7 +349,7 @@ describe('uploadCapture', () => {
     );
     const progress = jest.fn();
 
-    const handle = await uploadCapture('file:///cache/uploads/capture.zip', progress);
+    const handle = await uploadCapture('file:///cache/uploads/capture.zip', '2026-11-26', progress);
 
     await expect(handle.done).resolves.toEqual(job);
     expect(File).toHaveBeenCalledWith('file:///cache/uploads/capture.zip');
@@ -363,6 +363,7 @@ describe('uploadCapture', () => {
         mimeType: 'application/zip',
         sessionType: 'foreground',
         headers: { Accept: 'application/json', Authorization: `Bearer ${KEY}` },
+        parameters: { terms: '2026-11-26' },
       }),
     );
     expect(progress.mock.calls).toEqual([[0.25], [1]]);
@@ -374,7 +375,9 @@ describe('uploadCapture', () => {
       body: '{"detail":"The capture file is larger than 400 MB."}',
       headers: {},
     });
-    const tooBig = await uploadCapture('file:///a.zip', jest.fn());
+    const tooBig = await uploadCapture('file:///a.zip', null, jest.fn());
+    // Without accepted terms the upload carries no form field but the bundle.
+    expect(upload.mock.calls.at(-1)[1]).not.toHaveProperty('parameters');
     await expect(tooBig.done).rejects.toThrow('The capture file is larger than 400 MB.');
 
     upload.mockResolvedValueOnce({
@@ -382,14 +385,14 @@ describe('uploadCapture', () => {
       body: '{"detail":"Unknown device."}',
       headers: {},
     });
-    const unknown = await uploadCapture('file:///a.zip', jest.fn());
+    const unknown = await uploadCapture('file:///a.zip', null, jest.fn());
     await expect(unknown.done).rejects.toThrow('Unknown device.');
     expect(deleteItem).toHaveBeenCalled();
   });
 
   it('turns a dropped connection into plain words but keeps a cancel as a cancel', async () => {
     upload.mockRejectedValueOnce(new Error('The network connection was lost.'));
-    const dropped = await uploadCapture('file:///a.zip', jest.fn());
+    const dropped = await uploadCapture('file:///a.zip', null, jest.fn());
     await expect(dropped.done).rejects.toThrow(
       "Can't reach the service. Check the internet connection and try again.",
     );
@@ -400,7 +403,7 @@ describe('uploadCapture', () => {
           options.signal.addEventListener('abort', () => reject(new Error('AbortError')));
         }),
     );
-    const cancelled = await uploadCapture('file:///a.zip', jest.fn());
+    const cancelled = await uploadCapture('file:///a.zip', null, jest.fn());
     cancelled.cancel();
     await expect(cancelled.done).rejects.toThrow('AbortError');
   });

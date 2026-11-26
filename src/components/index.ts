@@ -9,6 +9,7 @@ export { CaptureResultSheet } from './CaptureResultSheet';
 export { ErrorBoundary } from './ErrorBoundary';
 export { OnboardingModal } from './OnboardingModal';
 export { TabBar } from './TabBar';
+export { TermsModal } from './TermsModal';
 export { ThemedText, TextVariant } from './ThemedText';
 export { ThemedView } from './ThemedView';
 export { WizardProgress } from './WizardProgress';

@@ -5,6 +5,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Linking } from 'react-native';
 
 import {
+  acceptTerms,
   buildMap,
   CameraPermission,
   discardCaptureRecording,
@@ -14,6 +15,7 @@ import {
   getLiveCaptureWarning,
   getStepHint,
   getTrackingStatusLabel,
+  hasAcceptedCurrentTerms,
   hasCompletedOnboarding,
   isCameraAccessAllowed,
   readSafetySquare,
@@ -41,6 +43,7 @@ export function useScanScreen(): ScanScreenState {
   const [lastCapture, setLastCapture] = useState<SavedCapture | null>(null);
   const [lastPreflight, setLastPreflight] = useState<PreflightResult | null>(null);
   const [onboardingVisible, setOnboardingVisible] = useState(false);
+  const [termsVisible, setTermsVisible] = useState(false);
   const [cameraPermission, setCameraPermission] = useState<CameraPermissionStatus>(
     CameraPermission.Unavailable,
   );
@@ -106,13 +109,25 @@ export function useScanScreen(): ScanScreenState {
     }
   }, [setError, status.isRecording, stopRecording]);
 
-  useEffect(() => {
-    void hasCompletedOnboarding().then((completed) => {
-      if (!completed) {
-        setOnboardingVisible(true);
+  // On first launch the introduction comes first, then the capture terms; the terms come again
+  // when their text changes.
+  const askForTerms = useCallback(() => {
+    void hasAcceptedCurrentTerms().then((accepted) => {
+      if (!accepted) {
+        setTermsVisible(true);
       }
     });
   }, []);
+
+  useEffect(() => {
+    void hasCompletedOnboarding().then((completed) => {
+      if (completed) {
+        askForTerms();
+      } else {
+        setOnboardingVisible(true);
+      }
+    });
+  }, [askForTerms]);
 
   useEffect(() => {
     if (!isSupported) {
@@ -186,7 +201,16 @@ export function useScanScreen(): ScanScreenState {
     void Linking.openSettings();
   }, []);
 
-  const handleOnboardingComplete = useCallback(() => setOnboardingVisible(false), []);
+  const handleOnboardingComplete = useCallback(() => {
+    setOnboardingVisible(false);
+    askForTerms();
+  }, [askForTerms]);
+
+  // If the answer cannot be saved, the terms close now and are asked for again next launch.
+  const handleTermsAccepted = useCallback(() => {
+    setTermsVisible(false);
+    void acceptTerms().catch(() => undefined);
+  }, []);
 
   const activeStep = getActiveWizardStep(status, isReviewing);
   const liveWarning = getLiveCaptureWarning(status);
@@ -201,6 +225,7 @@ export function useScanScreen(): ScanScreenState {
     lastCapture,
     lastPreflight,
     onboardingVisible,
+    termsVisible,
     activeStep,
     hint: liveWarning?.message || getStepHint(activeStep, status),
     trackingStatus: getTrackingStatusLabel(status.trackingState, status.trackingReasonCode),
@@ -220,5 +245,6 @@ export function useScanScreen(): ScanScreenState {
     dismissResult,
     openCameraSettings,
     handleOnboardingComplete,
+    handleTermsAccepted,
   };
 }

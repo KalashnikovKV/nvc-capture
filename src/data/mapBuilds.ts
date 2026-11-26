@@ -5,6 +5,7 @@ import { createStore, errorMessage } from '@/utils';
 
 import { writeUploadZip } from './captureExport';
 import { captureRepository } from './captureRepository';
+import { acceptedTermsVersion } from './captureTerms';
 import { deleteJob, listJobs, uploadCapture } from './api';
 import {
   CaptureStatusKind,
@@ -88,7 +89,8 @@ async function loadJobs(): Promise<void> {
 }
 
 async function sendZip(captureId: string, zipUri: string): Promise<ServiceJob> {
-  const upload = await uploadCapture(zipUri, (share) => {
+  const terms = await acceptedTermsVersion();
+  const upload = await uploadCapture(zipUri, terms, (share) => {
     const progress = Math.floor(share * 100);
     const latest = buildsStore.get().sending[captureId];
     if (latest?.phase === SendPhase.Sending && latest.progress !== progress) {

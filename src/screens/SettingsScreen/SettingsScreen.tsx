@@ -1,4 +1,4 @@
-import { ActivityIndicator, ScrollView, Switch, View } from 'react-native';
+import { ActivityIndicator, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, ButtonVariant, ThemedText, ThemedView } from '@/components';
@@ -8,7 +8,7 @@ import { CAPTURE_TAB_BAR_BODY, Spacing, t, WizardColors } from '@/res';
 import { ComputerRow } from './ComputerRow';
 import { styles } from './SettingsScreen.styles';
 
-/** The Settings tab: connected computers and the safety square of new maps. */
+/** The Settings tab: connected computers, the safety square of new maps, and Privacy. */
 export function SettingsScreen() {
   const settings = useSettingsScreen();
   const insets = useSafeAreaInsets();
@@ -84,6 +84,24 @@ export function SettingsScreen() {
               />
             </View>
           </View>
+
+          <ThemedText type="small" themeColor="textSecondary" style={styles.section}>
+            {t('settings.aboutSection')}
+          </ThemedText>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('settings.privacy')}
+            accessibilityHint={t('settings.privacyHint')}
+            onPress={settings.openPrivacy}
+            style={({ pressed }) => [groupStyle, styles.row, pressed && styles.rowPressed]}>
+            <View style={styles.copy}>
+              <ThemedText type="smallBold">{t('settings.privacy')}</ThemedText>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('settings.privacyHint')}
+              </ThemedText>
+            </View>
+            <Text style={[styles.chevron, { color: theme.textSecondary }]}>›</Text>
+          </Pressable>
         </ScrollView>
       </SafeAreaView>
     </ThemedView>

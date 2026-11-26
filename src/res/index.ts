@@ -18,6 +18,7 @@ export {
   REQUEST_TIMEOUT_MS,
   RESCAN_PAUSE_MS,
   Spacing,
+  TERMS_VERSION,
 } from './constants';
 export { t } from './locales';
 export type { PreflightCode, TranslationKey } from './locales';

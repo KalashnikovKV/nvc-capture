@@ -238,11 +238,13 @@ export async function deleteJob(jobId: string): Promise<void> {
 }
 
 /**
- * Send a capture zip as the multipart field ``bundle``. The answer is the job: new (201) or the
- * one built from the same file before (200). Progress goes from 0 to 1.
+ * Send a capture zip as the multipart field ``bundle``, with the version of the capture terms
+ * accepted on this phone as ``terms``. The answer is the job: new (201) or the one built from the
+ * same file before (200). Progress goes from 0 to 1.
  */
 export async function uploadCapture(
   zipUri: string,
+  terms: string | null,
   onProgress: (share: number) => void,
 ): Promise<UploadHandle> {
   const url = `${requireServiceUrl()}/api/jobs`;
@@ -257,6 +259,7 @@ export async function uploadCapture(
         uploadType: UploadType.MULTIPART,
         fieldName: 'bundle',
         mimeType: 'application/zip',
+        ...(terms ? { parameters: { terms } } : {}),
         headers: { Accept: 'application/json', Authorization: `Bearer ${key}` },
         // A foreground session reports a dead network at once instead of retrying forever.
         sessionType: 'foreground',

@@ -54,5 +54,6 @@
     "build": "expo export --platform ios --output-dir dist",
     "test": "jest --coverage --watchman=false"
   },
-  "private": true
+  "private": true,
+  "license": "UNLICENSED"
 }

@@ -1,8 +1,7 @@
 import type { PoseFrame, Transform4x4 } from 'expo-nvc-capture';
 
 import {
-  MAP_ZONE_MAX_M,
-  MAP_ZONE_SOFT_MAX_M,
+  MAX_WALK_SPAN_M,
   MIN_ORBIT_PATH_M,
   MIN_YAW_COVERAGE_DEG,
   RECOMMENDED_DURATION_MIN_SEC,
@@ -86,7 +85,7 @@ export function validateCaptureZone(
   if (metrics.yawCoverageDeg < MIN_YAW_COVERAGE_DEG) {
     codes.push('yaw_too_limited');
   }
-  if (metrics.maxHorizontalSpanM > MAP_ZONE_SOFT_MAX_M) {
+  if (metrics.maxHorizontalSpanM > MAX_WALK_SPAN_M) {
     codes.push('zone_too_large');
   }
   if (durationSec < RECOMMENDED_DURATION_MIN_SEC) {
@@ -97,17 +96,12 @@ export function validateCaptureZone(
 }
 
 export function formatCaptureZoneSummary(metrics: CaptureZoneMetrics): string {
-  return `Area ${metrics.maxHorizontalSpanM.toFixed(2)} m · walk ${metrics.pathLengthM.toFixed(2)} m · angles ${Math.round(metrics.yawCoverageDeg)}°`;
+  return `Walk ${metrics.maxHorizontalSpanM.toFixed(2)} m across · path ${metrics.pathLengthM.toFixed(2)} m · angles ${Math.round(metrics.yawCoverageDeg)}°`;
 }
 
+/** The phone's path around the spot: wider than MAX_WALK_SPAN_M, the walk has left the spot. */
 export function getSpanLimitStatus(spanM: number): ZoneLimitStatus {
-  if (spanM <= MAP_ZONE_MAX_M) {
-    return ZoneLimit.Ok;
-  }
-  if (spanM <= MAP_ZONE_SOFT_MAX_M) {
-    return ZoneLimit.Warn;
-  }
-  return ZoneLimit.Over;
+  return spanM <= MAX_WALK_SPAN_M ? ZoneLimit.Ok : ZoneLimit.Over;
 }
 
 export function getPathLimitStatus(pathM: number): ZoneLimitStatus {

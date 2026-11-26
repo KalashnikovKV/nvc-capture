@@ -36,7 +36,7 @@ describe('English copy', () => {
     expect(t('preflight.video_missing')).toBe('The video file is missing.');
     expect(t('preflight.orbit_too_small')).toBe('Walk all the way around the spot.');
     expect(t('preflight.zone_too_large')).toBe(
-      'The area is too large. Scan a spot about 80×80 cm.',
+      'The walk left the spot. Walk around one spot of about 80×80 cm.',
     );
   });
 

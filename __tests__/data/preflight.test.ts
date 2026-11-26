@@ -45,7 +45,7 @@ describe('preflight', () => {
 
     expect(result.issues.map((issue) => issue.code)).toEqual([]);
     expect(result.ok).toBe(true);
-    expect(result.zoneSummary).toMatch(/Area/);
+    expect(result.zoneSummary).toMatch(/^Walk .* m across/);
   });
 
   it('reports missing files and invalid schema', async () => {

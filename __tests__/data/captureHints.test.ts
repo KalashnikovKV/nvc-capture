@@ -37,9 +37,9 @@ describe('capture-hints', () => {
         durationSec: 8,
         zone: {
           pathLengthM: 0.5,
-          horizontalSpanXM: 1.2,
+          horizontalSpanXM: 2.8,
           horizontalSpanZM: 0.4,
-          maxHorizontalSpanM: 1.2,
+          maxHorizontalSpanM: 2.8,
           yawCoverageDeg: 120,
         },
       }),
@@ -47,6 +47,23 @@ describe('capture-hints', () => {
 
     expect(warning?.id).toBe('zone-too-large');
     expect(warning?.message).toContain(MAP_ZONE_LABEL);
+  });
+
+  it('says nothing about a walk all the way around the spot', () => {
+    // The phone's path in the sample captures S1 and S2: 1.34 m across, 5.3 m long, every side.
+    const zone = {
+      pathLengthM: 5.26,
+      horizontalSpanXM: 1.34,
+      horizontalSpanZM: 1.2,
+      maxHorizontalSpanM: 1.34,
+      yawCoverageDeg: 340,
+    };
+
+    expect(
+      getLiveCaptureWarning(
+        makeStatus({ isRecording: true, durationSec: 15, distanceFromZoneCenterM: 0.64, zone }),
+      ),
+    ).toBeNull();
   });
 
   it('asks to walk around the spot when the take sees it from too few sides', () => {

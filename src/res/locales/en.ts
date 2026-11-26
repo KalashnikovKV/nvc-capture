@@ -121,7 +121,7 @@ export const en = {
   },
   hints: {
     tooFarFromZone: 'You are too far from the spot — move closer to the square',
-    zoneTooLarge: `The area is too large — stay around one spot of ${MAP_ZONE_LABEL}`,
+    zoneTooLarge: `You have walked away from the spot — stay around one spot of ${MAP_ZONE_LABEL}`,
     standingStill: "Don't stand still — walk slowly around the spot",
     yawLimited: 'Show the spot from other sides — turn and walk around it',
     keepGoing: 'Keep walking around the spot for {{sec}} s more',
@@ -139,7 +139,7 @@ export const en = {
     poses_read_failed: 'The camera poses file could not be read.',
     orbit_too_small: 'Walk all the way around the spot.',
     yaw_too_limited: 'The spot is seen from too few sides. Walk around it and show every side.',
-    zone_too_large: `The area is too large. Scan a spot about ${MAP_ZONE_LABEL}.`,
+    zone_too_large: `The walk left the spot. Walk around one spot of about ${MAP_ZONE_LABEL}.`,
     duration_short_for_zone: 'Record for 10 to 30 seconds.',
   },
   result: {

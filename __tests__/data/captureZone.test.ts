@@ -7,7 +7,7 @@ import {
   getYawLimitStatus,
   validateCaptureZone,
 } from '@/data/captureZone';
-import { MAP_ZONE_MAX_M, MAP_ZONE_SOFT_MAX_M, MIN_ORBIT_PATH_M, MIN_YAW_COVERAGE_DEG } from '@/res';
+import { MAX_WALK_SPAN_M, MIN_ORBIT_PATH_M, MIN_YAW_COVERAGE_DEG } from '@/res';
 
 describe('capture-zone', () => {
   it('returns zero metrics for empty frames', () => {
@@ -45,23 +45,36 @@ describe('capture-zone', () => {
     expect(codes).toContain('duration_short_for_zone');
   });
 
-  it('flags zone that exceeds soft max span', () => {
+  it('flags a walk that has left the spot', () => {
     const wide = analyzeCaptureZone([
-      makePoseFrame(0, -0.5, -0.5, 0),
-      makePoseFrame(1, 0.5, 0.5, 45),
+      makePoseFrame(0, -1.5, -1.5, 0),
+      makePoseFrame(1, 1.5, 1.5, 45),
     ]);
 
     expect(validateCaptureZone(wide, 15)).toContain('zone_too_large');
-    expect(wide.maxHorizontalSpanM).toBeGreaterThan(MAP_ZONE_SOFT_MAX_M);
+    expect(wide.maxHorizontalSpanM).toBeGreaterThan(MAX_WALK_SPAN_M);
+  });
+
+  it('accepts a walk all the way around an 80 cm spot', () => {
+    // 0.65 m from the centre, as in the sample captures: the phone's path is 1.3 m across,
+    // wider than the zone itself, and that is how the spot is meant to be filmed.
+    const orbit = Array.from({ length: 37 }, (_, step) => {
+      const angle = (step / 36) * 2 * Math.PI;
+      return makePoseFrame(step * 0.5, 0.65 * Math.cos(angle), 0.65 * Math.sin(angle), step * 10);
+    });
+    const metrics = analyzeCaptureZone(orbit);
+
+    expect(metrics.maxHorizontalSpanM).toBeCloseTo(1.3, 1);
+    expect(validateCaptureZone(metrics, 18)).toEqual([]);
+    expect(getSpanLimitStatus(metrics.maxHorizontalSpanM)).toBe('ok');
   });
 
   it('formats summary and limit helpers', () => {
     const metrics = analyzeCaptureZone([makePoseFrame(0, 0, 0, 0), makePoseFrame(1, 0.3, 0.1, 45)]);
 
-    expect(formatCaptureZoneSummary(metrics)).toMatch(/Area/);
-    expect(getSpanLimitStatus(MAP_ZONE_MAX_M)).toBe('ok');
-    expect(getSpanLimitStatus(MAP_ZONE_SOFT_MAX_M)).toBe('warn');
-    expect(getSpanLimitStatus(MAP_ZONE_SOFT_MAX_M + 0.1)).toBe('over');
+    expect(formatCaptureZoneSummary(metrics)).toMatch(/^Walk 0\.30 m across · path/);
+    expect(getSpanLimitStatus(MAX_WALK_SPAN_M)).toBe('ok');
+    expect(getSpanLimitStatus(MAX_WALK_SPAN_M + 0.1)).toBe('over');
     expect(getPathLimitStatus(MIN_ORBIT_PATH_M)).toBe('ok');
     expect(getYawLimitStatus(MIN_YAW_COVERAGE_DEG)).toBe('ok');
     // expect(worstZoneLimitStatus(['ok', 'warn', 'over'])).toBe('over');

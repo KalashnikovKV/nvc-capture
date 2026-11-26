@@ -1,12 +1,10 @@
 import type { CaptureStatusEvent } from 'expo-nvc-capture';
 
-import { RECOMMENDED_DURATION_MIN_SEC, t } from '@/res';
+import { MAX_DISTANCE_FROM_ZONE_M, RECOMMENDED_DURATION_MIN_SEC, t } from '@/res';
 
 import { getPathLimitStatus, getSpanLimitStatus, getYawLimitStatus } from './captureZone';
 import { CaptureWarningTone, ZoneLimit, type CaptureWarning } from './types';
 
-/** Horizontal distance from camera to zone center above which we warn. */
-const MAX_DISTANCE_FROM_ZONE_M = 1.3;
 /** From this second on, a take that barely moves is asked to walk. */
 const STANDING_STILL_AFTER_SEC = 5;
 /** From this second on, a take that sees the spot from too few sides is asked to walk around it. */

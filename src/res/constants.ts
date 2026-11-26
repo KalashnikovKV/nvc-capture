@@ -13,11 +13,20 @@ export const CAPTURE_TAB_BAR_BODY = 64;
 
 // ------------------------------------------------------------------------------ capture zone
 
-// Keep in sync with the native CaptureZoneAnalyzer:
-// modules/expo-nvc-capture/ios/ARCaptureManager.swift and android/.../CaptureZoneAnalyzer.kt
+// The side of the zone square: the green guide and the zone anchor of the native
+// CaptureZoneAnalyzer (modules/expo-nvc-capture/ios/ARCaptureManager.swift) use the same 0.8 m.
 export const MAP_ZONE_MAX_M = 0.8;
-export const MAP_ZONE_SOFT_MAX_M = 0.92;
 export const MAP_ZONE_LABEL = '80×80 cm';
+
+/** Farther than this from the centre of the spot, the phone is no longer walking around it. */
+export const MAX_DISTANCE_FROM_ZONE_M = 1.3;
+
+/**
+ * The phone's own path around the spot spans at most twice that. It is not the size of the zone:
+ * walking around an 80 cm spot about 0.6 m away, the phone's path is 1.3–2 m across (the sample
+ * captures S1 and S2: 1.34 m). A wider path means the walk has left the spot.
+ */
+export const MAX_WALK_SPAN_M = 2 * MAX_DISTANCE_FROM_ZONE_M;
 
 export const MIN_ORBIT_PATH_M = 0.28;
 export const MIN_YAW_COVERAGE_DEG = 90;

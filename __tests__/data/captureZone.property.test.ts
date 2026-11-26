@@ -3,7 +3,7 @@ import { array, assert, double, property, record } from 'fast-check';
 import { makePoseFrame, makePosesDocument } from '../fixtures/poses';
 import { analyzeCaptureZone, validateCaptureZone } from '@/data/captureZone';
 import { isPosesDocument } from '@/data/poses';
-import { MAP_ZONE_SOFT_MAX_M, MIN_ORBIT_PATH_M, MIN_YAW_COVERAGE_DEG } from '@/res';
+import { MAX_WALK_SPAN_M, MIN_ORBIT_PATH_M, MIN_YAW_COVERAGE_DEG } from '@/res';
 
 const finite = double({ min: -5, max: 5, noNaN: true, noDefaultInfinity: true });
 
@@ -47,7 +47,7 @@ describe('capture invariants', () => {
           const codes = validateCaptureZone(metrics, sample.durationSec);
           const tooSmall = metrics.pathLengthM < MIN_ORBIT_PATH_M;
           const tooNarrow = metrics.yawCoverageDeg < MIN_YAW_COVERAGE_DEG;
-          const tooWide = metrics.maxHorizontalSpanM > MAP_ZONE_SOFT_MAX_M;
+          const tooWide = metrics.maxHorizontalSpanM > MAX_WALK_SPAN_M;
           const tooShort = sample.durationSec < 10;
 
           expect(codes.includes('orbit_too_small')).toBe(tooSmall);

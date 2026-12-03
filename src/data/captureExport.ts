@@ -112,8 +112,10 @@ export async function shareCaptureBundle(capture: CaptureResult): Promise<void> 
 }
 
 /**
- * Zips of uploads the app was closed in the middle of: nothing is sending at start, so the
- * whole folder goes (each zip holds a capture's video, up to hundreds of megabytes).
+ * Zips left in the cache, removed at start: those of uploads the app was closed in the middle of
+ * (nothing is sending at start, so the whole folder goes) and those of captures sent through the
+ * share sheet, which stay until the next share. Each holds a video of a place, up to hundreds of
+ * megabytes, so none is kept longer than it is needed.
  */
 export async function clearUploadLeftovers(): Promise<void> {
   if (!FileSystem.cacheDirectory) {
@@ -124,4 +126,7 @@ export async function clearUploadLeftovers(): Promise<void> {
       console.error('Could not clear old upload zips', cleanError);
     },
   );
+  await cleanStaleZipFiles('').catch((cleanError: unknown) => {
+    console.error('Could not clear old shared zips', cleanError);
+  });
 }

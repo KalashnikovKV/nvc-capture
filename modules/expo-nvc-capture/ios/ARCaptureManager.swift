@@ -200,6 +200,15 @@ final class ARCaptureManager: NSObject {
     return formatter
   }()
 
+  /// The captures folder (a video of a place and its depth) stays on this phone: it is left out
+  /// of iCloud and computer backups. A failure only leaves the backup setting as it was.
+  private static func excludeFromBackup(_ folder: URL) {
+    var url = folder
+    var values = URLResourceValues()
+    values.isExcludedFromBackup = true
+    try? url.setResourceValues(values)
+  }
+
   private let depthRecorder = DepthRecorder()
   private let floorTracker = FloorPlaneTracker()
   private var cameraIntrinsics: CameraIntrinsics?
@@ -425,6 +434,7 @@ final class ARCaptureManager: NSObject {
 
     do {
       try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+      Self.excludeFromBackup(directory.deletingLastPathComponent())
       try withCaptureLock {
         try depthRecorder.begin(in: directory)
         safetySquareEnabled = safetySquare

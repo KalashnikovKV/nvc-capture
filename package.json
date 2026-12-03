@@ -56,5 +56,12 @@
     "test": "jest --coverage --watchman=false"
   },
   "private": true,
-  "license": "UNLICENSED"
+  "license": "UNLICENSED",
+  "overrides": {
+    "@xmldom/xmldom@0.8": "0.8.15",
+    "js-yaml@3": "3.15.2",
+    "js-yaml@4": "4.3.2",
+    "brace-expansion@1": "1.1.22",
+    "ws@7": "7.5.14"
+  }
 }

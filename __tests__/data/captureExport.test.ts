@@ -181,6 +181,23 @@ describe('clearUploadLeftovers', () => {
     expect(deleteAsync).toHaveBeenCalledWith('/cache/uploads/', { idempotent: true });
   });
 
+  it('removes the zips the share sheet left, and nothing else', async () => {
+    await clearUploadLeftovers();
+    expect(deleteAsync).toHaveBeenCalledWith(`/cache/${CAPTURE_ID}.zip`, { idempotent: true });
+    expect(deleteAsync).toHaveBeenCalledWith('/cache/old.zip', { idempotent: true });
+    expect(deleteAsync).not.toHaveBeenCalledWith('/cache/notes.txt', expect.anything());
+  });
+
+  it('logs a shared zip that cannot be removed and goes on', async () => {
+    deleteAsync.mockResolvedValueOnce(undefined).mockRejectedValueOnce(new Error('busy'));
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(clearUploadLeftovers()).resolves.toBeUndefined();
+
+    expect(logged).toHaveBeenCalledWith('Could not clear old shared zips', expect.any(Error));
+    logged.mockRestore();
+  });
+
   it('logs a cache that cannot be cleared and goes on', async () => {
     deleteAsync.mockRejectedValueOnce(new Error('busy'));
     const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);

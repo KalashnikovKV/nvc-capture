@@ -217,6 +217,12 @@ final class ARCaptureManager: NSObject {
 
   private override init() {
     super.init()
+    // Captures recorded before this setting existed are covered at app start, not at the next take.
+    let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
+    let capturesRoot = documents.appendingPathComponent("captures", isDirectory: true)
+    if FileManager.default.fileExists(atPath: capturesRoot.path) {
+      Self.excludeFromBackup(capturesRoot)
+    }
   }
 
   @discardableResult

@@ -77,6 +77,25 @@ describe('capture-flow', () => {
     );
   });
 
+  it('deletes the take folder when the check itself fails', async () => {
+    runPreflightMock.mockRejectedValue(new Error('Could not read the video.'));
+
+    await expect(finishCaptureRecording(jest.fn().mockResolvedValue(capture))).rejects.toThrow(
+      'Could not read the video.',
+    );
+    expect(deleteAsync).toHaveBeenCalledWith(capture.directory, { idempotent: true });
+  });
+
+  it('deletes the take folder when saving a good take fails', async () => {
+    runPreflightMock.mockResolvedValue({ ok: true, issues: [] });
+    saveCaptureMock.mockRejectedValue(new Error('disk full'));
+
+    await expect(finishCaptureRecording(jest.fn().mockResolvedValue(capture))).rejects.toThrow(
+      'disk full',
+    );
+    expect(deleteAsync).toHaveBeenCalledWith(capture.directory, { idempotent: true });
+  });
+
   it('cancel stops the take and deletes only its own folder', async () => {
     const take = (directory: string, captureId = 'capture_2026-08-15_163953') =>
       jest.fn(async () => ({ captureId, directory }) as CaptureResult);

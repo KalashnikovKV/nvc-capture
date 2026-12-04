@@ -26,12 +26,18 @@ export async function finishCaptureRecording(
   stopRecording: () => Promise<CaptureResult>,
 ): Promise<CaptureFlowResult> {
   const take = await stopRecording();
-  const preflight = await runPreflight({
-    videoPath: take.videoPath,
-    posesPath: take.posesPath,
-    durationSec: take.durationSec,
-    poseCount: take.poseCount,
-  });
+  let preflight;
+  try {
+    preflight = await runPreflight({
+      videoPath: take.videoPath,
+      posesPath: take.posesPath,
+      durationSec: take.durationSec,
+      poseCount: take.poseCount,
+    });
+  } catch (error) {
+    await deleteTakeFolder(take).catch(() => undefined);
+    throw error;
+  }
 
   if (!preflight.ok) {
     await deleteTakeFolder(take);
@@ -45,7 +51,13 @@ export async function finishCaptureRecording(
     };
   }
 
-  return { capture: await captureRepository.saveCapture(take), preflight };
+  try {
+    return { capture: await captureRepository.saveCapture(take), preflight };
+  } catch (error) {
+    // Not saved: the folder would stay on disk, hidden from My maps.
+    await deleteTakeFolder(take).catch(() => undefined);
+    throw error;
+  }
 }
 
 /** Cancel: stop the take and delete its files; it never reaches My maps. */

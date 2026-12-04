@@ -380,7 +380,7 @@ describe('uploadCapture', () => {
     expect(upload.mock.calls.at(-1)[1]).not.toHaveProperty('parameters');
     await expect(tooBig.done).rejects.toThrow('The capture file is larger than 400 MB.');
 
-    upload.mockResolvedValueOnce({
+    upload.mockResolvedValue({
       status: 401,
       body: '{"detail":"Unknown device."}',
       headers: {},
@@ -388,6 +388,42 @@ describe('uploadCapture', () => {
     const unknown = await uploadCapture('file:///a.zip', null, jest.fn());
     await expect(unknown.done).rejects.toThrow('Unknown device.');
     expect(deleteItem).toHaveBeenCalled();
+    // One retry only: the second refusal is the answer.
+    expect(upload).toHaveBeenCalledTimes(3);
+    upload.mockReset();
+  });
+
+  it('registers again and sends once more when the service no longer knows the key', async () => {
+    const job = { id: 'job_000000000003', status: 'queued', created_at: 'now' };
+    getItem
+      .mockResolvedValueOnce('old-key')
+      .mockResolvedValueOnce('old-key')
+      .mockResolvedValueOnce(null);
+    fetchMock.mockResolvedValueOnce(answer(201, { device_key: KEY }));
+    upload
+      .mockResolvedValueOnce({ status: 401, body: '{"detail":"Unknown device."}', headers: {} })
+      .mockResolvedValueOnce({ status: 201, body: JSON.stringify(job), headers: {} });
+
+    const handle = await uploadCapture('file:///a.zip', null, jest.fn());
+
+    await expect(handle.done).resolves.toEqual(job);
+    expect(upload).toHaveBeenCalledTimes(2);
+    expect(upload.mock.calls[0][1].headers.Authorization).toBe('Bearer old-key');
+    expect(upload.mock.calls[1][1].headers.Authorization).toBe(`Bearer ${KEY}`);
+  });
+
+  it('does not send again after the upload was cancelled', async () => {
+    getItem.mockResolvedValue('old-key');
+    upload.mockImplementationOnce(async () => ({
+      status: 401,
+      body: '{"detail":"Unknown device."}',
+      headers: {},
+    }));
+    const handle = await uploadCapture('file:///a.zip', null, jest.fn());
+    handle.cancel();
+
+    await expect(handle.done).rejects.toThrow('Unknown device.');
+    expect(upload).toHaveBeenCalledTimes(1);
   });
 
   it('turns a dropped connection into plain words but keeps a cancel as a cancel', async () => {

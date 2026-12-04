@@ -88,6 +88,34 @@ describe('map builds', () => {
     expect(list).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps a job stored while an older list request was on its way', async () => {
+    const jobId = 'job_000000000002';
+    let answer: (jobs: unknown[]) => void = () => undefined;
+    (listJobs as jest.Mock).mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    );
+    upload.mockResolvedValue({
+      cancel: jest.fn(),
+      done: Promise.resolve({ id: jobId, status: 'queued', created_at: '2026-11-19T10:00:00Z' }),
+    });
+    const { result } = await renderHook(() => useMapBuilds());
+
+    const listing = refreshJobs();
+    await act(() => buildMap(capture));
+    // The answer was made before the service knew the new job.
+    answer([]);
+    await act(() => listing);
+
+    expect(getCaptureStatus(capture, result.current)).toEqual({ kind: 'queued', jobId });
+    // The next list request starts after the job was stored: its answer is the truth.
+    (listJobs as jest.Mock).mockResolvedValueOnce([]);
+    await act(() => refreshJobs());
+    expect(getCaptureStatus(capture, result.current)).toEqual({ kind: 'gone', jobId });
+  });
+
   it('stops an upload that was asked to stop while it was being set up', async () => {
     // Setting up may take a request: the phone registers before its first upload.
     let finishSetup: () => void = () => undefined;
@@ -160,6 +188,17 @@ describe('map builds', () => {
     expect(clearCaptureJob).toHaveBeenCalledWith(capture.captureId);
     expect(result.current.jobs[jobId]).toBeUndefined();
     expect(getCaptureStatus(capture, result.current)).toEqual({ kind: 'not-sent' });
+  });
+
+  it('still succeeds when the phone cannot forget the job after the delete', async () => {
+    const jobId = 'job_000000000001';
+    clearCaptureJob.mockRejectedValueOnce(new Error('disk full'));
+    const logged = jest.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    await expect(deleteFromService({ ...capture, jobId }, jobId)).resolves.toBeUndefined();
+
+    expect(logged).toHaveBeenCalledWith('Could not forget the job of a capture', expect.any(Error));
+    logged.mockRestore();
   });
 
   it('keeps the map when the service refuses to delete it', async () => {

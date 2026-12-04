@@ -34,6 +34,9 @@ const INITIAL_BUILDS: BuildsState = {
 const buildsStore = createStore<BuildsState>(INITIAL_BUILDS);
 const uploadCancels = new Map<string, () => void>();
 const cancelledCaptures = new Set<string>();
+/** Jobs stored by buildMap, numbered in order, so a list answer that started earlier can't drop them. */
+let localJobCounter = 0;
+const localJobOrder = new Map<string, number>();
 
 export const useMapBuilds = buildsStore.use;
 
@@ -41,6 +44,8 @@ export const useMapBuilds = buildsStore.use;
 export function resetMapBuilds(): void {
   uploadCancels.clear();
   cancelledCaptures.clear();
+  localJobOrder.clear();
+  localJobCounter = 0;
   refreshInFlight = null;
   buildsStore.set(INITIAL_BUILDS);
 }
@@ -72,14 +77,19 @@ export function refreshJobs(): Promise<void> {
 }
 
 async function loadJobs(): Promise<void> {
+  const startedAt = localJobCounter;
   try {
     const jobs = await listJobs();
-    buildsStore.set((current) => ({
-      ...current,
-      jobs: Object.fromEntries(jobs.map((job) => [job.id, job])),
-      syncedAt: new Date().toISOString(),
-      syncError: null,
-    }));
+    buildsStore.set((current) => {
+      const fresh = Object.fromEntries(jobs.map((job) => [job.id, job]));
+      // A job stored after this request started may be missing from its answer: keep it.
+      for (const [id, job] of Object.entries(current.jobs)) {
+        if (!(id in fresh) && (localJobOrder.get(id) ?? 0) > startedAt) {
+          fresh[id] = job;
+        }
+      }
+      return { ...current, jobs: fresh, syncedAt: new Date().toISOString(), syncError: null };
+    });
   } catch (error) {
     buildsStore.set((current) => ({
       ...current,
@@ -124,6 +134,7 @@ export async function buildMap(capture: SavedCapture): Promise<void> {
     setSendState(captureId, { phase: SendPhase.Sending, progress: 0 });
     const job = await sendZip(captureId, zipUri);
     // The service has the capture: show its map at once, whatever happens to the index below.
+    localJobOrder.set(job.id, ++localJobCounter);
     buildsStore.set((latest) => {
       const sending = { ...latest.sending };
       delete sending[captureId];
@@ -175,6 +186,7 @@ export function cancelBuild(captureId: string): void {
  */
 export async function deleteFromService(capture: SavedCapture, jobId: string): Promise<void> {
   await deleteJob(jobId);
+  localJobOrder.delete(jobId);
   buildsStore.set((current) => {
     const jobs = { ...current.jobs };
     delete jobs[jobId];
@@ -182,7 +194,10 @@ export async function deleteFromService(capture: SavedCapture, jobId: string): P
     delete jobIdByCapture[capture.captureId];
     return { ...current, jobs, jobIdByCapture };
   });
-  await captureRepository.clearCaptureJob(capture.captureId);
+  // The service no longer has the map: a failure to forget it on the phone is not "Could not delete".
+  await captureRepository.clearCaptureJob(capture.captureId).catch((indexError: unknown) => {
+    console.error('Could not forget the job of a capture', indexError);
+  });
 }
 
 /** What My maps shows for a capture: the sending state first, then the service's job. */

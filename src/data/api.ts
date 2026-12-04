@@ -251,10 +251,9 @@ export async function uploadCapture(
   const key = await deviceKey();
   const controller = new AbortController();
 
-  const done = (async () => {
-    let result;
+  const attempt = async (key: string) => {
     try {
-      result = await new File(zipUri).upload(url, {
+      return await new File(zipUri).upload(url, {
         httpMethod: 'POST',
         uploadType: UploadType.MULTIPART,
         fieldName: 'bundle',
@@ -276,8 +275,16 @@ export async function uploadCapture(
       }
       throw new ServiceError(t('service.offline'));
     }
+  };
+
+  const done = (async () => {
+    let result = await attempt(key);
     if (isUnknownDeviceAnswer(result.status, result.body)) {
       await forgetDeviceKey(key);
+      // Like the other calls: register again and send once more, unless Stop sending was tapped.
+      if (!controller.signal.aborted) {
+        result = await attempt(await deviceKey());
+      }
     }
     if (result.status < 200 || result.status >= 300) {
       throw new ServiceError(readProblemMessage(result.status, result.body));

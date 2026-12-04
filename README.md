@@ -124,10 +124,10 @@ src/
 ├── App.tsx           SafeAreaProvider, ErrorBoundary, NavigationContainer, splash
 ├── navigation/       MainFlow (RootStack: tabs + Use on a computer modal), RootStack, Tabs,
 │                     types.ts (ScreenName, StackParamList, TabParamList, AppNavigationProp)
-├── screens/          ScanScreen, MapsScreen, SettingsScreen, ConnectScreen
+├── screens/          ScanScreen, MapsScreen, SettingsScreen, ConnectScreen, PrivacyScreen
 ├── components/       Button, CaptureCard, CaptureOverlay, CaptureResultSheet, TabBar, …
 ├── data/             service API (api.ts), captures, preflight, map builds; types/ — domain types;
-│   └── hooks/        useScanScreen, useMapsScreen, useSettingsScreen, useConnectScreen,
+│   └── hooks/        useScanScreen, useMapsScreen, useSettingsScreen, useConnectScreen, usePrivacyScreen,
 │                     useCaptureSession, useTheme, useInterval; types.ts — screen state types
 ├── res/              colors.ts, constants.ts (spacing, zone limits, pairing, timings), locales/en.ts
 └── utils/            small functions used in several places (errorMessage, formatAgo, confirmAction, …)
@@ -203,7 +203,7 @@ Green AR rails show the target square; **Record** locks the zone (orange rails) 
 - Orbit the patch; do not scan the whole room
 - Show all four sides and corners
 - Keep moving: **path ≥ 0.28 m**, **yaw ≥ 90°**
-- Horizontal span by poses **≤ 0.92 m**
+- Phone path (horizontal span by poses) **≤ 2.6 m** (`MAX_WALK_SPAN_M` = 2 × 1.3 m). The zone itself is 0.8 m; walking around an 80 cm spot the phone's path is 1.3–2 m across
 
 ## Preflight (in-app)
 
@@ -212,7 +212,7 @@ Aligned with the product requirements for suitable and unsuitable input:
 - Continuous clip **10–30 s** (hard cap 30 s); poses schema 1.0.0 valid
 - **path ≥ 0.28 m** — not a static take
 - **yaw ≥ 90°**
-- **horizontal span ≤ ~0.92 m**
+- **phone path span ≤ 2.6 m** (`zone_too_large` otherwise): the path around an 80 cm spot is 1.3–2 m across, the zone itself is 0.8 m
 - Tracking breaks / bad timestamps → fail closed, ask to reshoot
 
 Fail preflight rather than shipping a bad bundle into the pipeline.
@@ -230,6 +230,8 @@ Documents/captures/<capture_id>/
     ├── 000000.conf      # uint8 confidence
     └── ...
 ```
+
+The `captures` folder is excluded from iCloud and computer backups (set at app start and at every take). Zips left behind by an interrupted upload or by the share sheet are removed at app start (`clearUploadLeftovers`).
 
 ### poses.json
 
@@ -257,7 +259,7 @@ nvc-capture/
 ├── src/
 │   ├── App.tsx           app root: providers, error boundary, navigation, splash
 │   ├── navigation/       stack and tabs, screen names, route types
-│   ├── screens/          Scan, My maps, Settings, Use on a computer (one folder each)
+│   ├── screens/          Scan, My maps, Settings, Use on a computer, Privacy (one folder each)
 │   ├── components/       shared UI: buttons, capture overlay, result sheet, map card, tab bar
 │   ├── data/             service API, capture files and index, preflight, zone, map builds, pairing codes
 │   │   ├── hooks/        one logic hook per screen, capture session, theme

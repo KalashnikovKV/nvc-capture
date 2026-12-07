@@ -177,6 +177,11 @@ final class ARCaptureManager: NSObject {
   private var zoneGuideNode: SCNNode?
   private var zoneGuideLocked = false
   private var lockedZoneTransform: simd_float4x4?
+  /// ARKit's anchor where the zone was locked. Tracking corrects its drift by moving anchors with
+  /// the real world, so the guide follows this one and stays on the floor during the walk; a node
+  /// left at a fixed world transform slides away from the floor instead.
+  private var zoneAnchor: ARAnchor?
+  private static let zoneAnchorName = "nvc-zone"
   private var lastZoneGuideUpdate: TimeInterval = 0
   private var distanceFromZoneCenterM: Double?
 
@@ -413,24 +418,29 @@ final class ARCaptureManager: NSObject {
     // The guide is placed if the user has not seen it yet, then locked where it is. This runs on
     // the module queue, so the scene graph is changed under SceneKit's lock.
     let view = renderingView
-    let locked: Bool = changingScene {
+    let locked: simd_float4x4? = changingScene {
       if zoneGuideNode == nil, let view, let frame = view.session.currentFrame,
         let transform = findHorizontalPlaneTransform(in: frame, session: view.session) {
         placeZoneGuide(at: transform, in: view, emit: false)
       }
       guard let lockTransform = zoneGuideNode?.simdTransform else {
-        return false
+        return nil
       }
       zoneGuideLocked = true
       lockedZoneTransform = lockTransform
       zoneGuideNode?.simdTransform = lockTransform
       applyZoneGuideStyle(locked: true)
-      return true
+      return lockTransform
     }
-    guard locked else {
+    guard let locked else {
       throw ARCaptureError.exportFailed(
         "Aim at the surface until the AR zone appears, then tap Record."
       )
+    }
+    if let view {
+      let anchor = ARAnchor(name: Self.zoneAnchorName, transform: locked)
+      view.session.add(anchor: anchor)
+      withZoneLock { zoneAnchor = anchor }
     }
 
     let newCaptureId = "capture_\(Self.captureIdFormatter.string(from: Date()))"
@@ -629,10 +639,15 @@ final class ARCaptureManager: NSObject {
   }
 
   private func unlockZoneGuide() {
-    changingScene {
+    let anchor: ARAnchor? = changingScene {
       zoneGuideLocked = false
       lockedZoneTransform = nil
       applyZoneGuideStyle(locked: false)
+      defer { zoneAnchor = nil }
+      return zoneAnchor
+    }
+    if let anchor {
+      renderingView?.session.remove(anchor: anchor)
     }
   }
 
@@ -646,6 +661,7 @@ final class ARCaptureManager: NSObject {
 
     updateTrackingState(frame.camera.trackingState)
     updateZoneGuide(from: frame, in: renderingView)
+    followZoneAnchor(in: frame)
     updateDistanceFromZoneCenter(from: frame)
     withCaptureLock { floorTracker.update(with: frame.anchors) }
 
@@ -873,6 +889,18 @@ final class ARCaptureManager: NSObject {
       let deltaX = cameraX - center[0]
       let deltaZ = cameraZ - center[2]
       distanceFromZoneCenterM = hypot(deltaX, deltaZ)
+    }
+  }
+
+  /// On the render thread: while the zone is locked, the guide sits where ARKit now keeps the
+  /// zone's anchor. The zone written to metadata.json stays the one locked at the start.
+  private func followZoneAnchor(in frame: ARFrame) {
+    withZoneLock {
+      guard zoneGuideLocked, let id = zoneAnchor?.identifier,
+        let anchor = frame.anchors.first(where: { $0.identifier == id }) else {
+        return
+      }
+      zoneGuideNode?.simdTransform = anchor.transform
     }
   }
 

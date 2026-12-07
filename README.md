@@ -195,7 +195,7 @@ nvc build capture_YYYY-MM-DD_HHMMSS/video.mp4 \
 
 On LiDAR devices the bundle includes metric ARKit depth and a floor plane — nvc uses `metric_depth_fusion` (acceptance path). Without depth, monocular runs only if enabled in nvc config (S3; not acceptance).
 
-Green AR rails show the target square; **Record** locks the zone (orange rails) and writes `zone_anchor` (`size_m` ≈ `0.8`).
+Green AR rails show the target square; **Record** locks the zone (orange rails) and writes `zone_anchor` (`size_m` ≈ `0.8`). The locked rails sit on an ARKit anchor, so they stay on the floor when tracking corrects its drift during the walk; `zone_anchor` keeps the transform locked at **Record**.
 
 ### How to shoot
 

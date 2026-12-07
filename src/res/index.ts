@@ -1,4 +1,4 @@
-export { Colors, WizardColors } from './colors';
+export { Colors, CoverageColors, WizardColors } from './colors';
 export {
   AGO_TICK_MS,
   CAPTURE_TAB_BAR_BODY,

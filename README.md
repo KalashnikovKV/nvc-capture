@@ -197,6 +197,8 @@ On LiDAR devices the bundle includes metric ARKit depth and a floor plane — nv
 
 Green AR rails show the target square; **Record** locks the zone (orange rails) and writes `zone_anchor` (`size_m` ≈ `0.8`). The locked rails sit on an ARKit anchor, so they stay on the floor when tracking corrects its drift during the walk; `zone_anchor` keeps the transform locked at **Record**.
 
+While a take is recorded, bright dots show what the depth sensor has measured in the zone (`ZoneCoverage.swift`): five times a second the depth with medium or high confidence fills 1 cm cells, a close sample (45 cm or nearer) counting fully and a far one less. Only the cells the camera sees are drawn — red a little, yellow more, green enough — so a surface with no dots (a thin dark strap, a side filmed from far away) is where to come closer. The legend sits under the progress line, and the introduction has a slide about it. The recorded files do not change.
+
 ### How to shoot
 
 - Hold phone **~0.5–0.8 m** above the surface (guidance, not a hard reject)
@@ -245,6 +247,7 @@ The `captures` folder is excluded from iCloud and computer backups (set at app s
 - `capture_mode`: `"map_zone"`
 - `camera_intrinsics`, `floor_plane`, `zone_anchor` (`size_m`, `center`, `transform`, …)
 - `depth`: `{ available, source, width, height, frame_count, index }`
+- `safety_square`, `invisible_walls`: the two switches of Settings → Map for the next captures, both on by default — the white square under the map, and the walls nobody sees on the edges of the zone in `collision.glb`, so a character stops there
 
 ### depth/index.json
 

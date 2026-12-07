@@ -25,6 +25,8 @@ describe('CaptureOverlay', () => {
     expect(screen.getByText('Check')).toBeTruthy();
     expect(screen.getByText('Walk slowly around the spot and show every side.')).toBeTruthy();
     expect(screen.queryByText(/Expo Go/)).toBeNull();
+    // The legend of the coverage dots belongs to a take, not to the steps before it.
+    expect(screen.queryByText('no dots — come closer')).toBeNull();
   });
 
   it('hides the hint row when the step has nothing to say', async () => {
@@ -74,6 +76,15 @@ describe('CaptureOverlay while recording', () => {
     expect(screen.getByText('7 / 30 s')).toBeTruthy();
     expect(screen.getByLabelText('7 seconds recorded. A map needs 10 to 30 seconds.')).toBeTruthy();
     expect(screen.getByText('Keep walking around the spot for 3 s more')).toBeTruthy();
+    // What the coverage dots over the camera mean.
+    expect(
+      screen.getByLabelText(
+        'Dots show what the depth sensor has measured: red a little, yellow more, green enough. Where there are no dots, come closer.',
+      ),
+    ).toBeTruthy();
+    for (const label of ['a little', 'more', 'enough', 'no dots — come closer']) {
+      expect(screen.getByText(label)).toBeTruthy();
+    }
 
     await fireEvent.press(screen.getByLabelText('Cancel the recording and discard this take'));
     expect(onCancel).toHaveBeenCalledTimes(1);

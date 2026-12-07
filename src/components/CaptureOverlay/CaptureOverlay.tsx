@@ -8,6 +8,7 @@ import { ThemedText } from '../ThemedText';
 import { WizardProgress } from '../WizardProgress';
 import { styles } from './CaptureOverlay.styles';
 import type { CaptureOverlayProps } from './CaptureOverlay.types';
+import { CoverageLegend } from './CoverageLegend';
 import { RecordingProgress } from './RecordingProgress';
 
 const PILL_STYLE = {
@@ -16,7 +17,10 @@ const PILL_STYLE = {
   [TrackingTone.Error]: [styles.trackingError, styles.trackingDotError, styles.trackingTextError],
 } as const;
 
-/** Over the camera: title or Cancel, the AR status, the steps or the progress line, one hint. */
+/**
+ * Over the camera: title or Cancel, the AR status, the steps or the progress line with what the
+ * coverage dots mean, one hint.
+ */
 export function CaptureOverlay({
   activeStep,
   hint,
@@ -59,7 +63,10 @@ export function CaptureOverlay({
         </View>
 
         {isRecording ? (
-          <RecordingProgress durationSec={durationSec} />
+          <>
+            <RecordingProgress durationSec={durationSec} />
+            <CoverageLegend />
+          </>
         ) : (
           <WizardProgress activeStep={activeStep} />
         )}

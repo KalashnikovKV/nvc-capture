@@ -22,7 +22,7 @@ afterEach(async () => {
 const nextButton = () => screen.getByLabelText(t('onboarding.nextAccessibility'));
 
 describe('OnboardingModal', () => {
-  it('goes through the three slides and starts', async () => {
+  it('goes through the four slides and starts', async () => {
     const onComplete = jest.fn();
     await render(<OnboardingModal visible onComplete={onComplete} />);
     expect(screen.getByText(t('onboarding.slide1Title'))).toBeOnTheScreen();
@@ -30,8 +30,11 @@ describe('OnboardingModal', () => {
 
     await fireEvent.press(nextButton());
     await fireEvent.press(nextButton());
+    // The third slide says what the coverage dots mean.
+    expect(screen.getByText(t('onboarding.coverageTitle'))).toBeOnTheScreen();
+    await fireEvent.press(nextButton());
 
-    expect(scrollToIndex.mock.calls.map(([params]) => params.index)).toEqual([1, 2]);
+    expect(scrollToIndex.mock.calls.map(([params]) => params.index)).toEqual([1, 2, 3]);
     expect(screen.getByText(t('onboarding.start'))).toBeOnTheScreen();
     expect(onComplete).not.toHaveBeenCalled();
 
@@ -51,7 +54,7 @@ describe('OnboardingModal', () => {
 
     await swipeTo(0);
     expect(screen.getByText(t('onboarding.next'))).toBeOnTheScreen();
-    await swipeTo(2);
+    await swipeTo(3);
     expect(screen.getByText(t('onboarding.start'))).toBeOnTheScreen();
   });
 

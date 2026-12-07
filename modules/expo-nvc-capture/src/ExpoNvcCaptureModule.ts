@@ -11,7 +11,7 @@ declare class ExpoNvcCaptureModule extends NativeModule<ExpoNvcCaptureModuleEven
   getCameraPermissionStatus?(): string;
   requestCameraPermission?(): Promise<string>;
   resumeSessionIfNeeded(): void;
-  startRecording(safetySquare?: boolean): Promise<void>;
+  startRecording(safetySquare?: boolean, invisibleWalls?: boolean): Promise<void>;
   stopRecording(): Promise<CaptureResult>;
   getStatus(): CaptureStatusEvent;
   /**

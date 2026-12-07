@@ -40,6 +40,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
   private var session: Session? = null
   private var isRecording = false
   private var safetySquareEnabled = true
+  private var invisibleWallsEnabled = true
   private var recordingStartTimestampNs: Long = 0
   private val poseSamples = mutableListOf<PoseSample>()
   private var lastPoseTimestamp = -1.0
@@ -124,7 +125,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
     }
   }
 
-  fun startRecording(safetySquare: Boolean = true) {
+  fun startRecording(safetySquare: Boolean = true, invisibleWalls: Boolean = true) {
     if (!isSupported()) {
       throw IllegalStateException("ARCore is not supported on this device.")
     }
@@ -147,6 +148,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
     recordingStartTimestampNs = 0
     isRecording = true
     safetySquareEnabled = safetySquare
+    invisibleWallsEnabled = invisibleWalls
     releaseEncoder()
     emitStatus(0.0)
   }
@@ -512,6 +514,7 @@ class ARCaptureManager private constructor(private val appContext: Context) {
       .put("duration_sec", durationSec)
       .put("horizontal_fov_deg", horizontalFovDeg)
       .put("safety_square", safetySquareEnabled)
+      .put("invisible_walls", invisibleWallsEnabled)
       .put("depth", JSONObject().put("available", false))
       .put(
         "recorded_at",

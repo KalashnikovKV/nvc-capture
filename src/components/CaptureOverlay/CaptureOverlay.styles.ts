@@ -139,6 +139,31 @@ export const styles = StyleSheet.create({
     minWidth: 64,
     textAlign: 'right',
   },
+  legendRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: 12,
+    rowGap: 4,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 12,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+  legendItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  legendDot: {
+    width: 12,
+    height: 12,
+    borderRadius: 6,
+  },
+  legendText: {
+    color: WizardColors.textMutedOnDark,
+    fontSize: 13,
+  },
   stepHint: {
     color: WizardColors.textOnDark,
     fontSize: 15,

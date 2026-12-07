@@ -104,7 +104,7 @@ export const en = {
       findSurface: 'Slowly move the camera until AR finds the floor',
       aimAtZone: `Point the camera at a spot about ${MAP_ZONE_LABEL}`,
       readyToRecord: 'Tap Record, then walk slowly around the spot',
-      orbitZone: 'Walk slowly around the spot and show every side.',
+      orbitZone: 'Walk slowly around the spot, 30–40 cm away, until dots cover every side.',
       canStop: 'Enough for a map. Stop now or keep walking up to 30 s.',
       reviewing: 'Checking the capture…',
     },
@@ -167,6 +167,7 @@ export const en = {
     howTo1: `Pick a spot on the floor about ${MAP_ZONE_LABEL}.`,
     howTo2: 'Tap Record and walk slowly all the way around it.',
     howTo3: 'Keep the camera on the spot for 10 to 30 seconds.',
+    howTo4: 'Stay 30–40 cm from it. Where there are no dots, film that side closer.',
   },
   connect: {
     title: 'Use on a computer',
@@ -209,6 +210,10 @@ export const en = {
     safetySquare: 'Safety square',
     safetySquareHint: 'A white square under the map, so a character does not fall into the void.',
     safetySquareAccessibility: 'Safety square under the map',
+    invisibleWalls: 'Invisible walls',
+    invisibleWallsHint:
+      'Walls nobody sees on the edges of the map, so a character stops there instead of falling off.',
+    invisibleWallsAccessibility: 'Invisible walls on the edges of the map',
     aboutSection: 'About',
     privacy: 'Privacy',
     privacyHint: 'What is kept, for how long, and how to delete it.',
@@ -250,6 +255,14 @@ export const en = {
     timeout: 'The service did not answer in time. Try again.',
     failed: 'The service answered with an error ({{status}}). Try again later.',
   },
+  coverage: {
+    little: 'a little',
+    more: 'more',
+    enough: 'enough',
+    none: 'no dots — come closer',
+    accessibility:
+      'Dots show what the depth sensor has measured: red a little, yellow more, green enough. Where there are no dots, come closer.',
+  },
   onboarding: {
     skip: 'Skip',
     skipAccessibility: 'Skip the introduction',
@@ -259,7 +272,11 @@ export const en = {
     slide1Title: `Find a spot of ${MAP_ZONE_LABEL}`,
     slide1Body: `Point the camera at a small spot on the floor, about ${MAP_ZONE_LABEL}. AR marks the scan area.`,
     slide2Title: 'Walk around it',
-    slide2Body: 'Tap Record and walk slowly around the spot for 10–30 seconds. Show every side.',
+    slide2Body:
+      'Tap Record and walk slowly around the spot for 10–30 seconds, 30–40 cm away. Show every side.',
+    coverageTitle: 'Cover it with dots',
+    coverageBody:
+      'Dots appear on what the depth sensor has measured: red — a little, yellow — more, green — enough. Where there are no dots, film that side closer and from its own height.',
     slide3Title: 'Get the map',
     slide3Body:
       'The app checks the capture. Build the map, then open it on your computer to walk it and download it.',

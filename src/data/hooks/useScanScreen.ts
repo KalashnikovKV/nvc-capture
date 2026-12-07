@@ -18,6 +18,7 @@ import {
   hasAcceptedCurrentTerms,
   hasCompletedOnboarding,
   isCameraAccessAllowed,
+  readInvisibleWalls,
   readSafetySquare,
   requestCameraPermission,
   setTabBarHidden,
@@ -161,7 +162,7 @@ export function useScanScreen(): ScanScreenState {
 
     try {
       if (!status.isRecording) {
-        await startRecording(await readSafetySquare());
+        await startRecording(await readSafetySquare(), await readInvisibleWalls());
         haptics.press();
         return;
       }

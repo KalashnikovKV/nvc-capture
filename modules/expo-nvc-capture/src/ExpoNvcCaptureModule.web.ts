@@ -9,7 +9,7 @@ const ExpoNvcCaptureModule = {
   getCameraPermissionStatus: () => 'unavailable',
   requestCameraPermission: async () => 'unavailable',
   resumeSessionIfNeeded: () => undefined,
-  startRecording: async (_safetySquare?: boolean) => unsupported(),
+  startRecording: async (_safetySquare?: boolean, _invisibleWalls?: boolean) => unsupported(),
   stopRecording: async (): Promise<CaptureResult> => unsupported(),
   writeCaptureZip: async (_captureDirectory: string, _files: string[], _zipUri: string) =>
     unsupported(),

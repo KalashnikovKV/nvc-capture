@@ -5,7 +5,9 @@ import { Alert } from 'react-native';
 import {
   disconnectComputer,
   listComputers,
+  readInvisibleWalls,
   readSafetySquare,
+  writeInvisibleWalls,
   writeSafetySquare,
   type Computer,
 } from '@/data';
@@ -18,6 +20,7 @@ import type { SettingsScreenState } from './types';
 export function useSettingsScreen(): SettingsScreenState {
   const navigation = useNavigation<AppNavigationProp>();
   const [safetySquare, setSafetySquare] = useState(true);
+  const [invisibleWalls, setInvisibleWalls] = useState(true);
   const [computers, setComputers] = useState<Computer[] | null>(null);
   const [computersError, setComputersError] = useState<string | null>(null);
   const [isLoadingComputers, setIsLoadingComputers] = useState(false);
@@ -25,6 +28,7 @@ export function useSettingsScreen(): SettingsScreenState {
 
   useEffect(() => {
     void readSafetySquare().then(setSafetySquare);
+    void readInvisibleWalls().then(setInvisibleWalls);
   }, []);
 
   const loadComputers = useCallback(async () => {
@@ -53,6 +57,14 @@ export function useSettingsScreen(): SettingsScreenState {
     });
   };
 
+  const handleInvisibleWallsChange = (enabled: boolean) => {
+    setInvisibleWalls(enabled);
+    void writeInvisibleWalls(enabled).catch(() => {
+      // Not saved: show the setting the next capture will really use.
+      setInvisibleWalls(!enabled);
+    });
+  };
+
   const handleDisconnect = (computer: Computer) => {
     const browser = computer.browser ?? t('settings.unknownBrowser');
     confirmAction({
@@ -74,12 +86,14 @@ export function useSettingsScreen(): SettingsScreenState {
 
   return {
     safetySquare,
+    invisibleWalls,
     computers,
     computersError,
     isLoadingComputers,
     disconnectingId,
     loadComputers,
     handleSafetySquareChange,
+    handleInvisibleWallsChange,
     handleDisconnect,
     openConnect: () => navigation.navigate(ScreenName.Connect),
     openPrivacy: () => navigation.navigate(ScreenName.Privacy),

@@ -21,6 +21,7 @@ export {
 } from './mapBuilds';
 export { hasCompletedOnboarding, markOnboardingComplete } from './onboarding';
 export { isPairingQr, readPairingCode } from './pairingCodes';
+export { readInvisibleWalls, writeInvisibleWalls } from './invisibleWalls';
 export { readSafetySquare, writeSafetySquare } from './safetySquare';
 export {
   approvePairing,

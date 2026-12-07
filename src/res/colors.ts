@@ -16,6 +16,17 @@ export const Colors = {
   },
 } as const;
 
+/**
+ * The dots over what the depth sensor has measured during a take, in the colours the native
+ * module draws them (ZoneCoverage.swift): bright, so they stand out on dark fabric and on a
+ * light floor alike.
+ */
+export const CoverageColors = {
+  little: '#FF2D55',
+  more: '#FFD60A',
+  enough: '#30D158',
+} as const;
+
 /** The scan flow palette: accent, record red, and text over the camera. */
 export const WizardColors = {
   accent: '#00BFA5',

@@ -25,7 +25,7 @@ export interface CaptureSession {
   isSupported: boolean;
   error: string | null;
   setError: (error: string | null) => void;
-  startRecording: (safetySquare?: boolean) => Promise<void>;
+  startRecording: (safetySquare?: boolean, invisibleWalls?: boolean) => Promise<void>;
   stopRecording: () => Promise<CaptureResult>;
 }
 
@@ -83,6 +83,7 @@ export interface MapsScreenState {
 /** Everything the Settings tab shows and does, as useSettingsScreen returns it. */
 export interface SettingsScreenState {
   safetySquare: boolean;
+  invisibleWalls: boolean;
   computers: Computer[] | null;
   computersError: string | null;
   isLoadingComputers: boolean;
@@ -90,6 +91,7 @@ export interface SettingsScreenState {
   disconnectingId: number | null;
   loadComputers: () => Promise<void>;
   handleSafetySquareChange: (enabled: boolean) => void;
+  handleInvisibleWallsChange: (enabled: boolean) => void;
   handleDisconnect: (computer: Computer) => void;
   openConnect: () => void;
   openPrivacy: () => void;

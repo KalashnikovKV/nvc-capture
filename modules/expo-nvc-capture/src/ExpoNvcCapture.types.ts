@@ -96,6 +96,7 @@ export interface CaptureMetadata {
   depth?: DepthMetadata;
   zone_anchor?: ZoneAnchorMetadata;
   safety_square?: boolean;
+  invisible_walls?: boolean;
   recorded_at: string;
 }
 

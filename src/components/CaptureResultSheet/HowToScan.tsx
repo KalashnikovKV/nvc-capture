@@ -5,9 +5,9 @@ import { t } from '@/res';
 import { styles } from './CaptureResultSheet.styles';
 import type { HowToScanProps } from './CaptureResultSheet.types';
 
-/** The picture of a good take: a square spot with a walking circle around it, and three steps. */
+/** The picture of a good take: a square spot with a walking circle around it, and four steps. */
 export function HowToScan({ colors }: HowToScanProps) {
-  const steps = [t('result.howTo1'), t('result.howTo2'), t('result.howTo3')];
+  const steps = [t('result.howTo1'), t('result.howTo2'), t('result.howTo3'), t('result.howTo4')];
 
   return (
     <View

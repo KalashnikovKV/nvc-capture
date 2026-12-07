@@ -156,6 +156,7 @@ final class ARCaptureManager: NSObject {
   // A stopped take whose files are still being written: no new take starts until it is saved.
   private var isSaving = false
   private var safetySquareEnabled = true
+  private var invisibleWallsEnabled = true
   private(set) var trackingState: String = "notAvailable"
   private(set) var trackingReason: String = ""
   private(set) var trackingReasonCode: String = "unavailable"
@@ -182,6 +183,8 @@ final class ARCaptureManager: NSObject {
   /// left at a fixed world transform slides away from the floor instead.
   private var zoneAnchor: ARAnchor?
   private static let zoneAnchorName = "nvc-zone"
+  /// Dots over what the depth sensor has measured in the locked zone, while a take is recorded.
+  private let coverage = ZoneCoverage()
   private var lastZoneGuideUpdate: TimeInterval = 0
   private var distanceFromZoneCenterM: Double?
 
@@ -404,7 +407,7 @@ final class ARCaptureManager: NSObject {
     }
   }
 
-  func startRecording(safetySquare: Bool = true) throws {
+  func startRecording(safetySquare: Bool = true, invisibleWalls: Bool = true) throws {
     guard withZoneLock({ sessionStarted }) else {
       throw ARCaptureError.exportFailed("Start AR session before recording.")
     }
@@ -442,6 +445,7 @@ final class ARCaptureManager: NSObject {
       view.session.add(anchor: anchor)
       withZoneLock { zoneAnchor = anchor }
     }
+    coverage.reset()
 
     let newCaptureId = "capture_\(Self.captureIdFormatter.string(from: Date()))"
     let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask).first!
@@ -454,6 +458,7 @@ final class ARCaptureManager: NSObject {
       try withCaptureLock {
         try depthRecorder.begin(in: directory)
         safetySquareEnabled = safetySquare
+        invisibleWallsEnabled = invisibleWalls
         captureId = newCaptureId
         captureDirectory = directory
         outputURL = directory.appendingPathComponent("video.mp4")
@@ -584,6 +589,7 @@ final class ARCaptureManager: NSObject {
       "duration_sec": durationSec,
       "horizontal_fov_deg": intrinsics.horizontalFovDeg,
       "safety_square": safetySquareEnabled,
+      "invisible_walls": invisibleWallsEnabled,
       "camera_intrinsics": intrinsics.payload,
       "recorded_at": ISO8601DateFormatter().string(from: Date()),
     ]
@@ -643,9 +649,11 @@ final class ARCaptureManager: NSObject {
       zoneGuideLocked = false
       lockedZoneTransform = nil
       applyZoneGuideStyle(locked: false)
+      coverage.node.removeFromParentNode()
       defer { zoneAnchor = nil }
       return zoneAnchor
     }
+    coverage.reset()
     if let anchor {
       renderingView?.session.remove(anchor: anchor)
     }
@@ -662,6 +670,7 @@ final class ARCaptureManager: NSObject {
     updateTrackingState(frame.camera.trackingState)
     updateZoneGuide(from: frame, in: renderingView)
     followZoneAnchor(in: frame)
+    updateCoverage(with: frame)
     updateDistanceFromZoneCenter(from: frame)
     withCaptureLock { floorTracker.update(with: frame.anchors) }
 
@@ -901,6 +910,22 @@ final class ARCaptureManager: NSObject {
         return
       }
       zoneGuideNode?.simdTransform = anchor.transform
+    }
+  }
+
+  /// On the render thread: while a take is recorded, the coverage takes this frame's depth a few
+  /// times a second and its newest dots are shown on the locked guide.
+  private func updateCoverage(with frame: ARFrame) {
+    let recording = withCaptureLock { isRecording }
+    withZoneLock {
+      guard recording, zoneGuideLocked, let guide = zoneGuideNode else {
+        return
+      }
+      if coverage.node.parent !== guide {
+        guide.addChildNode(coverage.node)
+      }
+      coverage.consider(frame: frame, zoneToWorld: guide.simdTransform)
+      coverage.applyPendingGeometry()
     }
   }
 

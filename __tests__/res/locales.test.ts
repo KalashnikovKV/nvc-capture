@@ -16,7 +16,9 @@ describe('English copy', () => {
     expect(t('result.warnTitle')).toBe('Recapture needed');
     expect(t('result.build')).toBe('Build map');
     expect(t('result.reshoot')).toBe('Scan again');
-    expect(t('wizard.hints.orbitZone')).toBe('Walk slowly around the spot and show every side.');
+    expect(t('wizard.hints.orbitZone')).toBe(
+      'Walk slowly around the spot, 30–40 cm away, until dots cover every side.',
+    );
     expect(t('wizard.tracking.ready')).toBe('AR ready');
     expect(t('wizard.tracking.unavailable')).toBe('AR unavailable');
   });

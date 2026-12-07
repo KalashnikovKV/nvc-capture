@@ -63,9 +63,9 @@ export function useCaptureSession(options: UseCaptureSessionOptions = {}): Captu
     return () => subscription.remove();
   }, [enabled, isSupported]);
 
-  const startRecording = async (safetySquare = true) => {
+  const startRecording = async (safetySquare = true, invisibleWalls = true) => {
     setError(null);
-    await ExpoNvcCaptureModule.startRecording(safetySquare);
+    await ExpoNvcCaptureModule.startRecording(safetySquare, invisibleWalls);
   };
 
   const stopRecording = async (): Promise<CaptureResult> => {

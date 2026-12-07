@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { Alert } from 'react-native';
 
 import { disconnectComputer, listComputers } from '@/data/api';
+import { readInvisibleWalls, writeInvisibleWalls } from '@/data/invisibleWalls';
 import { readSafetySquare, writeSafetySquare } from '@/data/safetySquare';
 import { SettingsScreen } from '@/screens';
 
@@ -35,6 +36,11 @@ jest.mock('expo-constants', () => ({
 jest.mock('@/data/safetySquare', () => ({
   readSafetySquare: jest.fn(async () => false),
   writeSafetySquare: jest.fn(async () => undefined),
+}));
+
+jest.mock('@/data/invisibleWalls', () => ({
+  readInvisibleWalls: jest.fn(async () => true),
+  writeInvisibleWalls: jest.fn(async () => undefined),
 }));
 
 jest.mock('@/data/api', () => ({
@@ -91,6 +97,23 @@ describe('SettingsScreen', () => {
     await fireEvent(toggle(), 'valueChange', false);
 
     await waitFor(() => expect(toggle().props.value).toBe(true));
+  });
+
+  it('stores the invisible walls switch for the next capture, and shows it as kept', async () => {
+    await render(<SettingsScreen />);
+    const toggle = () => screen.getByLabelText('Invisible walls on the edges of the map');
+    expect(screen.getByText('Invisible walls')).toBeTruthy();
+    await waitFor(() => expect(toggle().props.value).toBe(true));
+
+    await fireEvent(toggle(), 'valueChange', false);
+    expect(writeInvisibleWalls).toHaveBeenCalledWith(false);
+    await waitFor(() => expect(toggle().props.value).toBe(false));
+
+    (writeInvisibleWalls as jest.Mock).mockRejectedValueOnce(new Error('disk full'));
+    await fireEvent(toggle(), 'valueChange', true);
+    // Not saved: the switch shows what the next capture will really use.
+    await waitFor(() => expect(toggle().props.value).toBe(false));
+    expect(readInvisibleWalls).toHaveBeenCalledTimes(1);
   });
 
   it('explains a failed disconnect', async () => {

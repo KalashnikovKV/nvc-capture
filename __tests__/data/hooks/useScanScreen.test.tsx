@@ -78,6 +78,11 @@ jest.mock('@/data/safetySquare', () => ({
   writeSafetySquare: jest.fn(async () => undefined),
 }));
 
+jest.mock('@/data/invisibleWalls', () => ({
+  readInvisibleWalls: jest.fn(async () => false),
+  writeInvisibleWalls: jest.fn(async () => undefined),
+}));
+
 jest.mock('@/data/captureFlow', () => ({
   finishCaptureRecording: jest.fn(),
   discardCaptureRecording: jest.fn(async () => undefined),
@@ -125,7 +130,9 @@ describe('useScanScreen', () => {
     };
 
     const early = await renderHook(() => useScanScreen());
-    expect(early.result.current.hint).toBe('Walk slowly around the spot and show every side.');
+    expect(early.result.current.hint).toBe(
+      'Walk slowly around the spot, 30–40 cm away, until dots cover every side.',
+    );
     expect(early.result.current.recordLabel).toBe('Stop');
     await early.unmount();
 
@@ -299,6 +306,8 @@ describe('useScanScreen', () => {
       await result.current.handleRecordPress();
     });
     expect(mockSession.startRecording).toHaveBeenCalledTimes(1);
+    // The map options of Settings go with the take: the square on, the walls turned off.
+    expect(mockSession.startRecording).toHaveBeenCalledWith(true, false);
     expect(haptics.press).toHaveBeenCalledTimes(1);
 
     mockSession.isReady = false;

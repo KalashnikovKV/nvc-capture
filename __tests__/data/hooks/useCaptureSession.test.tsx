@@ -109,6 +109,8 @@ describe('useCaptureSession', () => {
 
     expect(result.current.error).toBeNull();
     expect(native.startRecording).toHaveBeenCalledTimes(1);
+    // Both map options are on unless the scan screen says otherwise.
+    expect(native.startRecording).toHaveBeenCalledWith(true, true);
 
     await act(async () => {
       result.current.setError('Failure');

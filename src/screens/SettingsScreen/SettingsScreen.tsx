@@ -85,6 +85,21 @@ export function SettingsScreen() {
                 thumbColor="#fff"
               />
             </View>
+            <View style={styles.row}>
+              <View style={styles.copy}>
+                <ThemedText type="smallBold">{t('settings.invisibleWalls')}</ThemedText>
+                <ThemedText type="small" themeColor="textSecondary">
+                  {t('settings.invisibleWallsHint')}
+                </ThemedText>
+              </View>
+              <Switch
+                accessibilityLabel={t('settings.invisibleWallsAccessibility')}
+                value={settings.invisibleWalls}
+                onValueChange={settings.handleInvisibleWallsChange}
+                trackColor={{ false: '#3F3F46', true: WizardColors.accent }}
+                thumbColor="#fff"
+              />
+            </View>
           </View>
 
           <ThemedText type="small" themeColor="textSecondary" style={styles.section}>
